@@ -161,7 +161,7 @@ export function CalendarView({
                   <div
                     key={date}
                     className={cx(
-                      'group flex min-h-24 select-none flex-col p-1.5 transition-colors hover:bg-hover/70 sm:min-h-28',
+                      'group flex min-h-24 select-none flex-col p-1.5 transition-colors hover:bg-accent/[0.06] hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:min-h-28',
                       inMonth ? 'bg-surface' : 'bg-canvas/60',
                     )}
                   >
