@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import type { Task, TaskFields } from '../types'
+import {
+  collectTags,
+  createTask,
+  filterTasks,
+  isTask,
+  normalizeTags,
+  sortTasks,
+  toggleTask,
+  updateTask,
+} from './tasks'
+
+const base: TaskFields = {
+  title: 'Ship the thing',
+  priority: 'medium',
+  dueDate: null,
+  tags: [],
+  recurrence: 'none',
+}
+
+function task(overrides: Partial<Task> = {}): Task {
+  return {
+    ...createTask(base, new Date('2026-11-28T10:00:00Z')),
+    ...overrides,
+  }
+}
+
+describe('normalizeTags', () => {
+  it('trims, dedupes case-insensitively, and caps the list', () => {
+    expect(normalizeTags(' #Work, work , Home,,  #  ')).toEqual(['Work', 'Home'])
+    expect(normalizeTags('a,b,c,d,e,f,g')).toHaveLength(6)
+  })
+})
+
+describe('createTask', () => {
+  it('drops recurrence when there is no due date', () => {
+    const created = createTask({ ...base, recurrence: 'daily' })
+    expect(created.recurrence).toBe('none')
+    expect(created.completed).toBe(false)
+  })
+
+  it('normalizes whitespace in the title', () => {
+    expect(createTask({ ...base, title: '  two   words ' }).title).toBe('two words')
+  })
+})
+
+describe('toggleTask', () => {
+  it('rolls a repeating task forward instead of completing it', () => {
+    const repeating = task({ dueDate: '2026-11-26', recurrence: 'daily' })
+    const result = toggleTask(repeating, '2026-11-28', new Date('2026-11-28T12:00:00Z'))
+    expect(result.rolledTo).toBe('2026-11-29')
+    expect(result.task.completed).toBe(false)
+    expect(result.task.dueDate).toBe('2026-11-29')
+  })
+
+  it('completes and uncompletes a normal task', () => {
+    const normal = task()
+    const done = toggleTask(normal, '2026-11-28', new Date('2026-11-28T12:00:00Z'))
+    expect(done.task.completed).toBe(true)
+    expect(done.task.completedAt).toBeTruthy()
+    const undone = toggleTask(done.task, '2026-11-28', new Date('2026-11-28T12:01:00Z'))
+    expect(undone.task.completed).toBe(false)
+    expect(undone.task.completedAt).toBeNull()
+  })
+})
+
+describe('filterTasks', () => {
+  const tasks = [
+    task({ title: 'Buy milk', tags: ['Errand'], completed: false }),
+    task({ title: 'Write report', tags: ['Work'], completed: true }),
+  ]
+
+  it('filters by status, text, and tag together', () => {
+    expect(filterTasks(tasks, { status: 'active', query: 'milk', tag: null })).toHaveLength(1)
+    expect(filterTasks(tasks, { status: 'done', query: '', tag: 'work' })).toHaveLength(1)
+    expect(filterTasks(tasks, { status: 'all', query: 'zzz', tag: null })).toHaveLength(0)
+  })
+})
+
+describe('sortTasks', () => {
+  it('puts open tasks first, ordered by due date and priority', () => {
+    const sorted = sortTasks([
+      task({ title: 'no due', priority: 'high' }),
+      task({ title: 'later', dueDate: '2026-12-05', priority: 'high' }),
+      task({ title: 'sooner', dueDate: '2026-11-29', priority: 'low' }),
+      task({ title: 'done', completed: true, completedAt: '2026-11-28T09:00:00Z' }),
+    ])
+    expect(sorted.map((t) => t.title)).toEqual(['sooner', 'later', 'no due', 'done'])
+  })
+})
+
+describe('collectTags', () => {
+  it('dedupes case-insensitively and sorts', () => {
+    expect(collectTags([task({ tags: ['Work', 'home'] }), task({ tags: ['work'] })])).toEqual([
+      'home',
+      'Work',
+    ])
+  })
+})
+
+describe('updateTask', () => {
+  it('keeps the original title when the edit is blank', () => {
+    const original = task({ title: 'Keep me' })
+    expect(updateTask(original, { ...base, title: '   ' }).title).toBe('Keep me')
+  })
+})
+
+describe('isTask', () => {
+  it('rejects malformed records', () => {
+    expect(isTask(task())).toBe(true)
+    expect(isTask({ ...task(), priority: 'urgent' })).toBe(false)
+    expect(isTask({ ...task(), dueDate: '28-11-2026' })).toBe(false)
+    expect(isTask(null)).toBe(false)
+  })
+})
