@@ -1,10 +1,18 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react'
+import { cx } from '../lib/cx'
 import { normalizeTags } from '../lib/tasks'
 import type { Priority, Recurrence, Task, TaskFields } from '../types'
 import { BioField } from './BioField'
 import { Icon } from './Icon'
 import { PriorityPicker } from './PriorityPicker'
-import { TaskIconPicker } from './TaskIconPicker'
 
 interface TaskFormDialogProps {
   mode: 'create' | 'edit'
@@ -34,6 +42,8 @@ const RECURRENCE_OPTIONS: Array<{ value: Recurrence; label: string }> = [
   { value: 'monthly', label: 'Monthly' },
 ]
 
+type Tab = 'details' | 'comments'
+
 export function TaskFormDialog({
   mode,
   task,
@@ -50,17 +60,10 @@ export function TaskFormDialog({
   const [recurrence, setRecurrence] = useState<Recurrence>(task?.recurrence ?? 'none')
   const [tags, setTags] = useState(task?.tags.join(', ') ?? '')
   const [bio, setBio] = useState(task?.bio ?? '')
-  const [icon, setIcon] = useState<string | null>(task?.icon ?? null)
   const [commentDraft, setCommentDraft] = useState('')
+  const [tab, setTab] = useState<Tab>('details')
   const creating = mode === 'create'
   const comments = task?.comments ?? []
-
-  function handleAddComment() {
-    const body = commentDraft.trim()
-    if (!body || !onAddComment) return
-    onAddComment(body)
-    setCommentDraft('')
-  }
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -85,10 +88,28 @@ export function TaskFormDialog({
       tags: normalizeTags(tags),
       recurrence: dueDate ? recurrence : 'none',
       bio,
-      icon,
     })
     close()
   }
+
+  function handleAddComment() {
+    const body = commentDraft.trim()
+    if (!body || !onAddComment) return
+    onAddComment(body)
+    setCommentDraft('')
+  }
+
+  function handleTabKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const next: Tab = tab === 'details' ? 'comments' : 'details'
+    setTab(next)
+    window.requestAnimationFrame(() =>
+      document.getElementById(`${fieldId}-tab-${next}`)?.focus(),
+    )
+  }
+
+  const toggleTab = (next: Tab) => setTab(next)
 
   return (
     <dialog
@@ -100,10 +121,10 @@ export function TaskFormDialog({
       }}
       onClick={handleBackdropClick}
       aria-labelledby={`${fieldId}-heading`}
-      className="m-auto max-h-[88dvh] w-[min(94vw,34rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-[#040507]/75 backdrop:backdrop-blur-[3px]"
+      className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-[#040507]/75 backdrop:backdrop-blur-[3px]"
     >
       <form onSubmit={handleSubmit}>
-        <div className="flex items-center justify-between gap-4 px-5 pb-1 pt-4">
+        <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-4">
           <h2 id={`${fieldId}-heading`} className="text-base font-semibold tracking-tight">
             {creating ? 'New task' : 'Edit task'}
           </h2>
@@ -117,120 +138,167 @@ export function TaskFormDialog({
           </button>
         </div>
 
-        <div className="space-y-4 px-5 py-4">
-          <div>
-            <label
-              htmlFor={`${fieldId}-title`}
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint"
-            >
-              Task
-            </label>
-            <input
-              id={`${fieldId}-title`}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={200}
-              autoFocus
-              className="h-10 w-full rounded-control border border-line bg-canvas px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent/60"
-            />
+        {!creating && (
+          <div
+            role="tablist"
+            aria-label="Task sections"
+            onKeyDown={handleTabKey}
+            className="flex gap-1 border-b border-line px-5"
+          >
+            {(['details', 'comments'] as const).map((item) => {
+              const active = tab === item
+              const label =
+                item === 'comments' && comments.length > 0
+                  ? `Comments (${comments.length})`
+                  : item === 'comments'
+                    ? 'Comments'
+                    : 'Details'
+              return (
+                <button
+                  key={item}
+                  id={`${fieldId}-tab-${item}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`${fieldId}-panel-${item}`}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => toggleTab(item)}
+                  className={cx(
+                    'relative h-9 px-2.5 text-xs transition-colors',
+                    active ? 'text-ink' : 'text-faint hover:text-muted',
+                  )}
+                >
+                  {label}
+                  <span
+                    aria-hidden="true"
+                    className={cx(
+                      'absolute inset-x-0 -bottom-px h-0.5 rounded-full',
+                      active ? 'bg-accent' : 'bg-transparent',
+                    )}
+                  />
+                </button>
+              )
+            })}
           </div>
+        )}
 
-          <TaskIconPicker value={icon} onChange={setIcon} />
-
-          <div>
-            <span className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint">
-              Priority
-            </span>
-            <PriorityPicker value={priority} onChange={setPriority} />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
+        {(creating || tab === 'details') && (
+          <div
+            id={`${fieldId}-panel-details`}
+            role={creating ? undefined : 'tabpanel'}
+            aria-labelledby={creating ? undefined : `${fieldId}-tab-details`}
+            className="space-y-4 px-5 py-4"
+          >
             <div>
               <label
-                htmlFor={`${fieldId}-due`}
+                htmlFor={`${fieldId}-title`}
                 className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint"
               >
-                Due date
+                Task
+              </label>
+              <input
+                id={`${fieldId}-title`}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={200}
+                autoFocus
+                className="h-10 w-full rounded-control border border-line bg-canvas px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent/60"
+              />
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint">
+                Priority
+              </span>
+              <PriorityPicker value={priority} onChange={setPriority} />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor={`${fieldId}-due`}
+                  className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint"
+                >
+                  Due date
+                </label>
+                <div className="flex h-10 items-center gap-2 rounded-control border border-line bg-canvas px-2.5 transition-colors focus-within:border-accent/60">
+                  <Icon name="calendar" className="size-4 shrink-0 text-faint" />
+                  <input
+                    id={`${fieldId}-due`}
+                    type="date"
+                    value={dueDate}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setDueDate(value)
+                      if (!value) setRecurrence('none')
+                    }}
+                    className="h-full w-full bg-transparent text-sm text-ink outline-none [&::-webkit-calendar-picker-indicator]:opacity-60"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${fieldId}-repeat`}
+                  className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint"
+                >
+                  Repeat
+                </label>
+                <div className="flex h-10 items-center gap-2 rounded-control border border-line bg-canvas px-2.5 transition-colors focus-within:border-accent/60">
+                  <Icon name="repeat" className="size-4 shrink-0 text-faint" />
+                  <select
+                    id={`${fieldId}-repeat`}
+                    value={recurrence}
+                    disabled={!dueDate}
+                    onChange={(event) => setRecurrence(event.target.value as Recurrence)}
+                    className="h-full w-full bg-transparent text-sm text-ink outline-none disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {RECURRENCE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value} className="bg-raised">
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${fieldId}-tags`}
+                className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint"
+              >
+                Tags
               </label>
               <div className="flex h-10 items-center gap-2 rounded-control border border-line bg-canvas px-2.5 transition-colors focus-within:border-accent/60">
-                <Icon name="calendar" className="size-4 shrink-0 text-faint" />
+                <Icon name="tag" className="size-4 shrink-0 text-faint" />
                 <input
-                  id={`${fieldId}-due`}
-                  type="date"
-                  value={dueDate}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    setDueDate(value)
-                    if (!value) setRecurrence('none')
-                  }}
-                  className="h-full w-full bg-transparent text-sm text-ink outline-none [&::-webkit-calendar-picker-indicator]:opacity-60"
+                  id={`${fieldId}-tags`}
+                  value={tags}
+                  onChange={(event) => setTags(event.target.value)}
+                  placeholder="work, home"
+                  className="h-full w-full bg-transparent text-sm text-ink outline-none placeholder:text-faint"
                 />
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor={`${fieldId}-repeat`}
-                className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint"
-              >
-                Repeat
-              </label>
-              <div className="flex h-10 items-center gap-2 rounded-control border border-line bg-canvas px-2.5 transition-colors focus-within:border-accent/60">
-                <Icon name="repeat" className="size-4 shrink-0 text-faint" />
-                <select
-                  id={`${fieldId}-repeat`}
-                  value={recurrence}
-                  disabled={!dueDate}
-                  onChange={(event) => setRecurrence(event.target.value as Recurrence)}
-                  className="h-full w-full bg-transparent text-sm text-ink outline-none disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {RECURRENCE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value} className="bg-raised">
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            <BioField value={bio} onChange={setBio} />
           </div>
+        )}
 
-          <div>
-            <label
-              htmlFor={`${fieldId}-tags`}
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint"
-            >
-              Tags
-            </label>
-            <div className="flex h-10 items-center gap-2 rounded-control border border-line bg-canvas px-2.5 transition-colors focus-within:border-accent/60">
-              <Icon name="tag" className="size-4 shrink-0 text-faint" />
-              <input
-                id={`${fieldId}-tags`}
-                value={tags}
-                onChange={(event) => setTags(event.target.value)}
-                placeholder="work, home"
-                className="h-full w-full bg-transparent text-sm text-ink outline-none placeholder:text-faint"
-              />
-            </div>
-          </div>
-
-          <BioField value={bio} onChange={setBio} />
-        </div>
-
-        {!creating && task && (
-          <div className="border-t border-line px-5 py-4">
-            <h3 className="text-xs font-medium uppercase tracking-wider text-faint">
-              Comments
-              {comments.length > 0 && (
-                <span className="ml-1.5 text-[10px] text-muted">{comments.length}</span>
-              )}
-            </h3>
-
+        {!creating && tab === 'comments' && (
+          <div
+            id={`${fieldId}-panel-comments`}
+            role="tabpanel"
+            aria-labelledby={`${fieldId}-tab-comments`}
+            className="px-5 py-4"
+          >
             {comments.length === 0 ? (
-              <p className="mt-1.5 text-xs text-faint">
+              <p className="py-4 text-center text-xs text-faint">
                 No comments yet. Notes stay attached to this task.
               </p>
             ) : (
-              <ul className="mt-2 max-h-52 space-y-2 overflow-y-auto pr-1">
+              <ul className="space-y-2">
                 {comments.map((entry) => (
                   <li
                     key={entry.id}
@@ -252,11 +320,11 @@ export function TaskFormDialog({
                 <textarea
                   value={commentDraft}
                   onChange={(event) => setCommentDraft(event.target.value)}
-                  rows={2}
+                  rows={3}
                   maxLength={2000}
                   placeholder="Add a comment…"
                   aria-label="New comment"
-                  className="min-h-16 w-full flex-1 resize-y rounded-control border border-line bg-canvas px-2.5 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-accent/60"
+                  className="min-h-20 w-full flex-1 resize-y rounded-control border border-line bg-canvas px-2.5 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-accent/60"
                 />
                 <button
                   type="button"

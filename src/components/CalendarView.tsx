@@ -10,7 +10,6 @@ import {
 } from '../lib/date'
 import type { Task } from '../types'
 import { Icon } from './Icon'
-import { TaskLogo } from './TaskIcon'
 
 interface CalendarViewProps {
   tasks: Task[]
@@ -41,7 +40,10 @@ function DoneToggle({ task, onToggle }: { task: Task; onToggle: (id: string) => 
       aria-label={
         task.completed ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`
       }
-      onClick={() => onToggle(task.id)}
+      onClick={(event) => {
+        event.stopPropagation()
+        onToggle(task.id)
+      }}
       className={cx(
         'grid size-6 shrink-0 place-items-center rounded-md border transition-all duration-150 active:scale-90',
         task.completed
@@ -126,7 +128,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={() => onCreate(today)}
-              className="flex h-8 items-center gap-1.5 rounded-control bg-accent px-3 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong active:translate-y-px"
+              className="flex h-8 min-w-28 items-center justify-center gap-1.5 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong active:translate-y-px"
             >
               <Icon name="plus" className="size-3.5" strokeWidth={2.25} />
               Add task
@@ -159,7 +161,7 @@ export function CalendarView({
                   <div
                     key={date}
                     className={cx(
-                      'group flex min-h-24 flex-col p-1.5 transition-colors hover:bg-hover/40 sm:min-h-28',
+                      'group flex min-h-24 select-none flex-col p-1.5 transition-colors hover:bg-accent/[0.06] hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:min-h-28',
                       inMonth ? 'bg-surface' : 'bg-canvas/60',
                     )}
                   >
@@ -212,8 +214,9 @@ export function CalendarView({
                       {shown.map((task) => (
                         <div
                           key={task.id}
+                          onClick={() => onEdit(task.id)}
                           className={cx(
-                            'flex items-start gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-all hover:-translate-y-px hover:border-line-strong hover:shadow-lift',
+                            'flex cursor-pointer items-start gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-all hover:border-line-strong hover:shadow-lift hover:ring-1 hover:ring-accent/25',
                             EDGE[task.priority],
                             task.completed && 'opacity-60',
                           )}
@@ -221,16 +224,13 @@ export function CalendarView({
                           <DoneToggle task={task} onToggle={onToggle} />
                           <button
                             type="button"
-                            onClick={() => onEdit(task.id)}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              onEdit(task.id)
+                            }}
                             title={task.title}
                             className="flex min-w-0 flex-1 items-start gap-1 py-0.5 text-left transition-colors hover:text-accent-strong"
                           >
-                            {task.icon && (
-                              <TaskLogo
-                                id={task.icon}
-                                className="mt-px size-3.5 shrink-0 text-accent"
-                              />
-                            )}
                             <span
                               className={cx(
                                 'line-clamp-2 text-[11px] font-medium leading-tight',
@@ -271,8 +271,9 @@ export function CalendarView({
               {monthTasks.map((task) => (
                 <li
                   key={task.id}
+                  onClick={() => onEdit(task.id)}
                   className={cx(
-                    'flex items-center gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm',
+                    'flex cursor-pointer items-center gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-all hover:border-line-strong hover:ring-1 hover:ring-accent/25',
                     EDGE[task.priority],
                     task.completed && 'opacity-60',
                   )}
@@ -280,7 +281,10 @@ export function CalendarView({
                   <DoneToggle task={task} onToggle={onToggle} />
                   <button
                     type="button"
-                    onClick={() => onEdit(task.id)}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onEdit(task.id)
+                    }}
                     className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-xs transition-colors hover:bg-hover"
                   >
                     <span className="tabular w-16 shrink-0 text-[10.5px] text-faint">
@@ -294,9 +298,6 @@ export function CalendarView({
                       )}
                       aria-hidden="true"
                     />
-                    {task.icon && (
-                      <TaskLogo id={task.icon} className="size-3.5 shrink-0 text-accent" />
-                    )}
                     <span
                       className={cx(
                         'truncate',

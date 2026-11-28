@@ -17,7 +17,11 @@ interface PriorityPickerProps {
 
 export function PriorityPicker({ value, onChange, label = 'Priority' }: PriorityPickerProps) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-0.5 rounded-control border border-line bg-canvas/60 p-0.5">
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex items-center gap-0.5 rounded-control border border-line bg-canvas/60 p-0.5"
+    >
       {PRIORITIES.map((priority) => {
         const active = value === priority
         return (

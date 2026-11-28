@@ -75,7 +75,6 @@ export async function loadTasks(): Promise<Task[]> {
   return rows.filter(isTask).map((task) => ({
     ...task,
     bio: task.bio ?? '',
-    icon: task.icon ?? null,
     comments: task.comments ?? [],
   }))
 }

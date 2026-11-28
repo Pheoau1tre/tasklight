@@ -5,7 +5,6 @@ import type { Priority, Recurrence, TaskFields } from '../types'
 import { BioField } from './BioField'
 import { Icon } from './Icon'
 import { PriorityPicker } from './PriorityPicker'
-import { TaskIconPicker } from './TaskIconPicker'
 
 interface ComposerProps {
   onAdd: (fields: TaskFields) => void
@@ -26,7 +25,6 @@ export function Composer({ onAdd, titleRef }: ComposerProps) {
   const [recurrence, setRecurrence] = useState<Recurrence>('none')
   const [tags, setTags] = useState('')
   const [bio, setBio] = useState('')
-  const [icon, setIcon] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
 
   const canSubmit = title.trim().length > 0
@@ -41,12 +39,10 @@ export function Composer({ onAdd, titleRef }: ComposerProps) {
       tags: normalizeTags(tags),
       recurrence: dueDate ? recurrence : 'none',
       bio,
-      icon,
     })
     setTitle('')
     setTags('')
     setBio('')
-    setIcon(null)
     setDetailsOpen(false)
     titleRef.current?.focus()
   }
@@ -151,14 +147,13 @@ export function Composer({ onAdd, titleRef }: ComposerProps) {
           )}
         >
           <Icon name="spark" className="size-3.5" />
-          Bio &amp; icon
+          Bio
         </button>
       </div>
 
       {detailsOpen && (
-        <div className="space-y-3 border-t border-line/70 px-3 py-3">
+        <div className="border-t border-line/70 px-3 py-3">
           <BioField value={bio} onChange={setBio} />
-          <TaskIconPicker value={icon} onChange={setIcon} />
         </div>
       )}
     </form>

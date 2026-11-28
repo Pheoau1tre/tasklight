@@ -43,7 +43,6 @@ export function sanitizeFields(fields: TaskFields): TaskFields {
     tags: normalizeTags(fields.tags),
     recurrence: fields.dueDate ? fields.recurrence : 'none',
     bio: fields.bio.replace(/\r\n/g, '\n').trim().slice(0, 4000),
-    icon: fields.icon ? fields.icon.slice(0, 40) : null,
   }
 }
 
@@ -66,7 +65,6 @@ export function createTask(fields: TaskFields, now: Date = new Date()): Task {
     tags: clean.tags,
     recurrence: clean.recurrence,
     bio: clean.bio,
-    icon: clean.icon,
     comments: [],
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -88,7 +86,6 @@ export function updateTask(
     tags: clean.tags,
     recurrence: clean.recurrence,
     bio: clean.bio,
-    icon: clean.icon,
     updatedAt: now.toISOString(),
   }
 }
@@ -236,7 +233,6 @@ export function isTask(value: unknown): value is Task {
     Array.isArray(task.tags) &&
     task.tags.every((tag) => typeof tag === 'string') &&
     (task.bio === undefined || typeof task.bio === 'string') &&
-    (task.icon === undefined || task.icon === null || typeof task.icon === 'string') &&
     (task.comments === undefined ||
       (Array.isArray(task.comments) && task.comments.every(isComment))) &&
     typeof task.createdAt === 'string' &&

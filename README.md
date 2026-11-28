@@ -11,9 +11,8 @@ instantly.
 - List and month-calendar views with a sidebar for views, tags, and counts
 - Add a task from a day's `+` button (date prefilled) and edit it in place
 - Calendar tasks are priority-edged cards with an inline done toggle
-- Task bio notes with a one-click bullet-list toggle and live preview
-- 50 preset task icons for at-a-glance differentiation
-- Per-task comments, available when a task is opened for editing
+- Task bio notes, available while creating or editing a task
+- Per-task comments, separated into a tab in the task window
 - Priority-first ordering: high, then medium, then low; due date breaks ties
 - Repeating tasks (daily / weekly / monthly): completing one rolls it to its
   next due date instead of duplicating it
@@ -34,9 +33,8 @@ instantly.
 
 ## Stack
 
-React 19, TypeScript, Vite, Tailwind CSS v4, Lucide icons, IndexedDB. No
-backend, no auth, no state library. Recurrence and filtering logic is pure and
-unit-tested.
+React 19, TypeScript, Vite, Tailwind CSS v4, IndexedDB. No backend, no auth,
+no state library. Recurrence and filtering logic is pure and unit-tested.
 
 Due dates are local calendar dates (`YYYY-MM-DD`), so a task does not shift
 across time zones. Monthly repeats stay anchored to the original day of month
