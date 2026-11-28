@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-canvas: #0b0c0e;
+  --color-surface: #121317;
+  --color-raised: #17181d;
+  --color-hover: #1c1e24;
+  --color-line: #24262d;
+  --color-line-strong: #343742;
+  --color-ink: #ececef;
+  --color-muted: #9a9daa;
+  --color-faint: #747786;
+  --color-accent: #e8a15c;
+  --color-accent-strong: #f5b878;
+  --color-accent-ink: #171008;
+  --color-high: #e2685f;
+  --color-medium: #e0b25c;
+  --color-low: #86a596;
+  --color-danger: #f0a29a;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --radius-card: 14px;
+  --radius-control: 9px;
+
+  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.03) inset,
+    0 18px 40px -24px rgb(0 0 0 / 0.9);
+  --shadow-pop: 0 24px 80px -24px rgb(0 0 0 / 0.85);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html {
+    background: var(--color-canvas);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background:
+      radial-gradient(
+        70rem 32rem at 50% -12rem,
+        rgb(232 161 92 / 0.07),
+        transparent 70%
+      ),
+      var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  ::selection {
+    background: rgb(232 161 92 / 0.28);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  input[type='date'] {
+    color-scheme: dark;
+  }
+
+  dialog {
+    color: var(--color-ink);
+  }
+
+  dialog::backdrop {
+    background: rgb(4 5 7 / 0.72);
+    backdrop-filter: blur(3px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tick {
+  from {
+    stroke-dashoffset: 18;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
