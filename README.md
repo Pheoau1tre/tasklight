@@ -8,6 +8,9 @@ instantly.
 
 - Create, edit, complete, and delete tasks with optimistic UI
 - Priorities (low / medium / high), due dates, and tags
+- List and month-calendar views with a sidebar for views, tags, and counts
+- Add a task from a day's `+` button (date prefilled) and edit it in place
+- Priority-first ordering: high, then medium, then low; due date breaks ties
 - Repeating tasks (daily / weekly / monthly): completing one rolls it to its
   next due date instead of duplicating it
 - Search, status filters, and tag filters
@@ -19,7 +22,7 @@ instantly.
 
 | Key | Action |
 | --- | --- |
-| `N` | Focus the new-task field |
+| `N` | Focus the composer in list view; open a dated task dialog in calendar view |
 | `/` | Focus search |
 | `Cmd/Ctrl + K` | Open the command palette |
 | `Esc` | Close a dialog or the palette |

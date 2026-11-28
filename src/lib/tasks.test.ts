@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Task, TaskFields } from '../types'
 import {
-  collectTags,
+  collectTagCounts,
   createTask,
   filterTasks,
   isTask,
@@ -79,22 +79,29 @@ describe('filterTasks', () => {
 })
 
 describe('sortTasks', () => {
-  it('puts open tasks first, ordered by due date and priority', () => {
+  it('puts open tasks first, ordered by priority then due date', () => {
     const sorted = sortTasks([
-      task({ title: 'no due', priority: 'high' }),
-      task({ title: 'later', dueDate: '2026-12-05', priority: 'high' }),
-      task({ title: 'sooner', dueDate: '2026-11-29', priority: 'low' }),
+      task({ title: 'low urgent', dueDate: '2026-11-29', priority: 'low' }),
+      task({ title: 'high no due', priority: 'high' }),
+      task({ title: 'high dated', dueDate: '2026-12-05', priority: 'high' }),
       task({ title: 'done', completed: true, completedAt: '2026-11-28T09:00:00Z' }),
     ])
-    expect(sorted.map((t) => t.title)).toEqual(['sooner', 'later', 'no due', 'done'])
+    expect(sorted.map((t) => t.title)).toEqual([
+      'high dated',
+      'high no due',
+      'low urgent',
+      'done',
+    ])
   })
 })
 
-describe('collectTags', () => {
-  it('dedupes case-insensitively and sorts', () => {
-    expect(collectTags([task({ tags: ['Work', 'home'] }), task({ tags: ['work'] })])).toEqual([
-      'home',
-      'Work',
+describe('collectTagCounts', () => {
+  it('dedupes case-insensitively, counts, and sorts', () => {
+    expect(
+      collectTagCounts([task({ tags: ['Work', 'home'] }), task({ tags: ['work'] })]),
+    ).toEqual([
+      { tag: 'home', count: 1 },
+      { tag: 'Work', count: 2 },
     ])
   })
 })

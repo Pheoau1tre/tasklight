@@ -1,0 +1,131 @@
+import type { TagCount } from '../lib/tasks'
+import { cx } from '../lib/cx'
+import type { ViewMode } from '../types'
+import { Icon } from './Icon'
+
+interface SidebarProps {
+  view: ViewMode
+  onViewChange: (view: ViewMode) => void
+  tagCounts: TagCount[]
+  activeTag: string | null
+  onTagChange: (tag: string | null) => void
+  openCount: number
+  doneCount: number
+}
+
+const VIEWS: Array<{ value: ViewMode; label: string; icon: 'list' | 'calendar' }> = [
+  { value: 'list', label: 'List', icon: 'list' },
+  { value: 'calendar', label: 'Calendar', icon: 'calendar' },
+]
+
+export function Sidebar({
+  view,
+  onViewChange,
+  tagCounts,
+  activeTag,
+  onTagChange,
+  openCount,
+  doneCount,
+}: SidebarProps) {
+  return (
+    <aside aria-label="Workspace" className="hidden w-56 shrink-0 lg:block">
+      <div className="sticky top-8 space-y-7">
+        <section>
+          <p className="px-2 text-[10px] font-medium uppercase tracking-wider text-faint">
+            Views
+          </p>
+          <nav aria-label="Views" className="mt-2 space-y-0.5">
+            {VIEWS.map((item) => {
+              const active = view === item.value
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => onViewChange(item.value)}
+                  className={cx(
+                    'flex h-8 w-full items-center gap-2 rounded-control px-2 text-[13px] transition-colors',
+                    active
+                      ? 'bg-raised text-ink'
+                      : 'text-muted hover:bg-hover/60 hover:text-ink',
+                  )}
+                >
+                  <Icon
+                    name={item.icon}
+                    className={cx('size-4', active ? 'text-accent' : 'text-faint')}
+                  />
+                  {item.label}
+                </button>
+              )
+            })}
+          </nav>
+        </section>
+
+        <section>
+          <div className="flex items-center justify-between px-2">
+            <p className="text-[10px] font-medium uppercase tracking-wider text-faint">Tags</p>
+            {activeTag && (
+              <button
+                type="button"
+                onClick={() => onTagChange(null)}
+                className="rounded px-1 text-[10px] text-muted transition-colors hover:text-ink"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {tagCounts.length === 0 ? (
+            <p className="mt-2 px-2 text-xs text-faint">No tags yet.</p>
+          ) : (
+            <div className="mt-2 space-y-0.5">
+              {tagCounts.map(({ tag, count }) => {
+                const active = activeTag?.toLowerCase() === tag.toLowerCase()
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onTagChange(active ? null : tag)}
+                    className={cx(
+                      'flex h-7 w-full items-center gap-1.5 rounded-control px-2 text-xs transition-colors',
+                      active
+                        ? 'bg-accent/10 text-accent'
+                        : 'text-muted hover:bg-hover/60 hover:text-ink',
+                    )}
+                  >
+                    <span className="truncate">#{tag}</span>
+                    <span className="tabular ml-auto text-[10px] text-faint">{count}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        <section
+          aria-label="Overview"
+          className="rounded-card border border-line bg-surface p-3"
+        >
+          <p className="text-[10px] font-medium uppercase tracking-wider text-faint">
+            Overview
+          </p>
+          <dl className="mt-2 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between">
+              <dt className="text-muted">Open</dt>
+              <dd className="tabular text-ink">{openCount}</dd>
+            </div>
+            <div className="flex items-center justify-between">
+              <dt className="text-muted">Done</dt>
+              <dd className="tabular text-ink">{doneCount}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <p className="px-2 text-[11px] leading-relaxed text-faint">
+          Stored in this browser only.
+        </p>
+      </div>
+    </aside>
+  )
+}

@@ -1,21 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarView } from './components/CalendarView'
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette'
 import { Composer } from './components/Composer'
-import { EditTaskDialog } from './components/EditTaskDialog'
 import { Icon } from './components/Icon'
+import { Sidebar } from './components/Sidebar'
+import { TaskFormDialog } from './components/TaskFormDialog'
 import { TaskItem } from './components/TaskItem'
 import { Toaster } from './components/Toaster'
 import { useTasks } from './hooks/useTasks'
 import { cx } from './lib/cx'
 import { formatToday, todayISO } from './lib/date'
-import { collectTags, countCompleted, filterTasks } from './lib/tasks'
-import type { StatusFilter } from './types'
+import { collectTagCounts, countCompleted, filterTasks } from './lib/tasks'
+import type { StatusFilter, TaskFields, ViewMode } from './types'
 
 const FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'active', label: 'Active' },
   { value: 'done', label: 'Done' },
 ]
+
+const VIEW_OPTIONS: Array<{ value: ViewMode; label: string; icon: 'list' | 'calendar' }> = [
+  { value: 'list', label: 'List', icon: 'list' },
+  { value: 'calendar', label: 'Calendar', icon: 'calendar' },
+]
+
+type DialogState =
+  | { mode: 'create'; dueDate: string | null }
+  | { mode: 'edit'; id: string }
 
 const IS_MAC =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
@@ -35,26 +46,64 @@ export default function App() {
     clearCompleted,
   } = useTasks()
 
+  const [view, setView] = useState<ViewMode>('list')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState<string | null>(null)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<DialogState | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [today] = useState(todayISO)
   const composerRef = useRef<HTMLInputElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
-  const tags = useMemo(() => collectTags(tasks), [tasks])
+  const tagCounts = useMemo(() => collectTagCounts(tasks), [tasks])
   const activeTag =
-    tag && tags.some((item) => item.toLowerCase() === tag.toLowerCase()) ? tag : null
+    tag && tagCounts.some((item) => item.tag.toLowerCase() === tag.toLowerCase())
+      ? tag
+      : null
   const doneCount = countCompleted(tasks)
   const openCount = tasks.length - doneCount
   const visible = useMemo(
     () => filterTasks(tasks, { status, query, tag: activeTag }),
     [tasks, status, query, activeTag],
   )
-  const editing = editingId ? (tasks.find((task) => task.id === editingId) ?? null) : null
+  const calendarTasks = useMemo(
+    () => filterTasks(tasks, { status: 'all', query: '', tag: activeTag }),
+    [tasks, activeTag],
+  )
+  const editingTask =
+    dialog?.mode === 'edit' ? (tasks.find((task) => task.id === dialog.id) ?? null) : null
   const filtersActive = status !== 'all' || query.trim() !== '' || activeTag !== null
+
+  const startNewTask = useCallback(() => {
+    if (view === 'calendar') {
+      setDialog({ mode: 'create', dueDate: today })
+    } else {
+      composerRef.current?.focus()
+    }
+  }, [view, today])
+
+  const focusSearch = useCallback(() => {
+    setView('list')
+    window.setTimeout(() => searchRef.current?.focus(), 0)
+  }, [])
+
+  function showStatus(next: StatusFilter) {
+    setStatus(next)
+    setView('list')
+  }
+
+  function resetFilters() {
+    setQuery('')
+    setTag(null)
+    setStatus('all')
+  }
+
+  function handleDialogSubmit(fields: TaskFields) {
+    if (!dialog) return
+    if (dialog.mode === 'create') addTask(fields)
+    else editTask(dialog.id, fields)
+  }
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -64,7 +113,7 @@ export default function App() {
         setPaletteOpen((open) => !open)
         return
       }
-      if (mod || event.altKey || paletteOpen || editingId) return
+      if (mod || event.altKey || paletteOpen || dialog) return
       const target = event.target
       if (
         target instanceof HTMLElement &&
@@ -74,22 +123,16 @@ export default function App() {
       }
       if (event.key === 'n' || event.key === 'N') {
         event.preventDefault()
-        composerRef.current?.focus()
+        startNewTask()
       } else if (event.key === '/') {
         event.preventDefault()
-        searchRef.current?.focus()
+        focusSearch()
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [paletteOpen, editingId])
-
-  function resetFilters() {
-    setQuery('')
-    setTag(null)
-    setStatus('all')
-  }
+  }, [paletteOpen, dialog, startNewTask, focusSearch])
 
   const commands: PaletteCommand[] = [
     {
@@ -97,158 +140,143 @@ export default function App() {
       label: 'New task',
       hint: 'N',
       keywords: 'add create',
-      run: () => document.getElementById('new-task')?.focus(),
+      run: startNewTask,
     },
     {
       id: 'search',
       label: 'Search tasks',
       hint: '/',
       keywords: 'find filter',
-      run: () => document.getElementById('task-search')?.focus(),
+      run: focusSearch,
     },
-    { id: 'all', label: 'Show all tasks', run: () => setStatus('all') },
+    {
+      id: 'list-view',
+      label: 'Open list view',
+      keywords: 'tasks home',
+      run: () => setView('list'),
+    },
+    {
+      id: 'calendar-view',
+      label: 'Open calendar view',
+      keywords: 'month schedule',
+      run: () => setView('calendar'),
+    },
+    { id: 'all', label: 'Show all tasks', run: () => showStatus('all') },
     {
       id: 'active',
       label: 'Show active tasks',
       keywords: 'open todo',
-      run: () => setStatus('active'),
+      run: () => showStatus('active'),
     },
-    { id: 'done', label: 'Show completed tasks', run: () => setStatus('done') },
+    {
+      id: 'done',
+      label: 'Show completed tasks',
+      run: () => showStatus('done'),
+    },
+    ...(doneCount > 0
+      ? [
+          {
+            id: 'clear',
+            label: `Clear ${doneCount} completed ${doneCount === 1 ? 'task' : 'tasks'}`,
+            keywords: 'delete remove done',
+            run: clearCompleted,
+          },
+        ]
+      : []),
+    ...(filtersActive
+      ? [
+          {
+            id: 'reset',
+            label: 'Clear filters',
+            keywords: 'reset show everything',
+            run: resetFilters,
+          },
+        ]
+      : []),
   ]
 
-  if (doneCount > 0) {
-    commands.push({
-      id: 'clear',
-      label: `Clear ${doneCount} completed ${doneCount === 1 ? 'task' : 'tasks'}`,
-      keywords: 'delete remove done',
-      run: clearCompleted,
-    })
-  }
-
-  if (filtersActive) {
-    commands.push({
-      id: 'reset',
-      label: 'Clear filters',
-      keywords: 'reset show everything',
-      run: resetFilters,
-    })
-  }
-
   return (
-    <div className="mx-auto min-h-svh w-full max-w-2xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
-      <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-[10px] border border-line bg-surface shadow-lift">
-              <Icon name="check" className="size-4 text-accent" strokeWidth={2.5} />
-            </span>
-            <h1 className="text-[22px] font-semibold tracking-tight text-ink">tasklight</h1>
-          </div>
-          <p className="mt-1.5 text-[13px] text-muted">{formatToday()}</p>
-        </div>
+    <div className="mx-auto min-h-svh w-full max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10">
+      <div className="flex items-start gap-8">
+        <Sidebar
+          view={view}
+          onViewChange={setView}
+          tagCounts={tagCounts}
+          activeTag={activeTag}
+          onTagChange={setTag}
+          openCount={openCount}
+          doneCount={doneCount}
+        />
 
-        <div className="flex flex-col items-end gap-2">
-          <p className="text-[13px] text-muted">
-            <span className="tabular font-medium text-ink">{openCount}</span> open
-            <span className="px-1.5 text-line-strong">·</span>
-            <span className="tabular">{doneCount}</span> done
-          </p>
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="flex h-7 items-center gap-1.5 rounded-control border border-line bg-surface px-2 text-[11px] text-faint transition-colors hover:border-line-strong hover:text-muted"
-          >
-            <Icon name="command" className="size-3" />
-            Commands
-            <kbd className="rounded border border-line bg-raised px-1 py-px text-[10px]">
-              {MOD_LABEL} K
-            </kbd>
-          </button>
-        </div>
-      </header>
+        <main id="main" className="min-w-0 flex-1">
+          <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-8 place-items-center rounded-[10px] border border-line bg-surface shadow-lift">
+                  <Icon name="check" className="size-4 text-accent" strokeWidth={2.5} />
+                </span>
+                <h1 className="text-[22px] font-semibold tracking-tight text-ink">
+                  tasklight
+                </h1>
+              </div>
+              <p className="mt-1.5 text-[13px] text-muted">{formatToday()}</p>
+            </div>
 
-      <main id="main">
-        <Composer onAdd={addTask} titleRef={composerRef} />
-
-        <div className="mt-6 flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-9 min-w-44 flex-1 items-center gap-2 rounded-control border border-line bg-surface px-2.5 transition-colors focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/15">
-              <Icon name="search" className="size-3.5 shrink-0 text-faint" />
-              <input
-                ref={searchRef}
-                id="task-search"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search tasks"
-                aria-label="Search tasks"
-                className="h-full w-full min-w-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:appearance-none"
-              />
-              {query ? (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="Clear search"
-                  className="grid size-6 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-ink"
-                >
-                  <Icon name="x" className="size-3" />
-                </button>
-              ) : (
-                <kbd className="shrink-0 rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] text-faint">
-                  /
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <p className="text-[13px] text-muted lg:hidden">
+                <span className="tabular font-medium text-ink">{openCount}</span> open
+                <span className="px-1.5 text-line-strong">·</span>
+                <span className="tabular">{doneCount}</span> done
+              </p>
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="flex h-7 items-center gap-1.5 rounded-control border border-line bg-surface px-2 text-[11px] text-faint transition-colors hover:border-line-strong hover:text-muted"
+              >
+                <Icon name="command" className="size-3" />
+                Commands
+                <kbd className="rounded border border-line bg-raised px-1 py-px text-[10px]">
+                  {MOD_LABEL} K
                 </kbd>
-              )}
+              </button>
             </div>
+          </header>
 
-            <div
-              role="group"
-              aria-label="Filter by status"
-              className="flex items-center gap-0.5 rounded-control border border-line bg-surface p-0.5"
-            >
-              {FILTERS.map((filter) => {
-                const count =
-                  filter.value === 'all'
-                    ? tasks.length
-                    : filter.value === 'active'
-                      ? openCount
-                      : doneCount
-                const active = status === filter.value
-                return (
-                  <button
-                    key={filter.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setStatus(filter.value)}
-                    className={cx(
-                      'flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-xs transition-colors',
-                      active ? 'bg-raised text-ink' : 'text-faint hover:text-muted',
-                    )}
-                  >
-                    {filter.label}
-                    <span
-                      className={cx(
-                        'tabular rounded px-1 text-[10px]',
-                        active ? 'bg-accent/15 text-accent' : 'text-faint',
-                      )}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+          <div
+            role="group"
+            aria-label="View"
+            className="mb-4 flex items-center gap-0.5 rounded-control border border-line bg-surface p-0.5 lg:hidden"
+          >
+            {VIEW_OPTIONS.map((option) => {
+              const active = view === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setView(option.value)}
+                  className={cx(
+                    'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] text-xs transition-colors',
+                    active ? 'bg-raised text-ink' : 'text-faint hover:text-muted',
+                  )}
+                >
+                  <Icon
+                    name={option.icon}
+                    className={cx('size-3.5', active ? 'text-accent' : 'text-faint')}
+                  />
+                  {option.label}
+                </button>
+              )
+            })}
           </div>
 
-          {tags.length > 0 && (
+          {tagCounts.length > 0 && (
             <div
               role="group"
               aria-label="Filter by tag"
-              className="flex flex-wrap items-center gap-1.5"
+              className="mb-4 flex flex-wrap items-center gap-1.5 lg:hidden"
             >
-              <span className="pr-0.5 text-[10px] font-medium uppercase tracking-wider text-faint">
-                Tags
-              </span>
-              {tags.map((item) => {
+              {tagCounts.map(({ tag: item, count }) => {
                 const active = activeTag?.toLowerCase() === item.toLowerCase()
                 return (
                   <button
@@ -257,130 +285,236 @@ export default function App() {
                     aria-pressed={active}
                     onClick={() => setTag(active ? null : item)}
                     className={cx(
-                      'inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] transition-colors',
+                      'inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] transition-colors',
                       active
                         ? 'border-accent/40 bg-accent/10 text-accent'
                         : 'border-line text-muted hover:border-line-strong hover:text-ink',
                     )}
                   >
                     #{item}
+                    <span className="tabular text-[10px] text-faint">{count}</span>
                   </button>
                 )
               })}
             </div>
           )}
-        </div>
 
-        <section
-          aria-label="Tasks"
-          className="mt-4 overflow-hidden rounded-card border border-line bg-surface shadow-lift"
-        >
-          {phase === 'loading' && (
-            <div>
-              <span role="status" className="sr-only">
-                Loading tasks
-              </span>
-              <div aria-hidden="true" className="divide-y divide-line/70">
-                {[0, 1, 2].map((row) => (
-                  <div key={row} className="flex gap-3 px-4 py-4">
-                    <div className="size-5 shrink-0 rounded-md bg-hover" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-3.5 w-2/5 rounded bg-hover" />
-                      <div className="h-2.5 w-1/4 rounded bg-hover" />
-                    </div>
-                  </div>
-                ))}
+          {view === 'list' && (
+            <>
+              <Composer onAdd={addTask} titleRef={composerRef} />
+
+              <div className="mt-6 flex flex-wrap items-center gap-2">
+                <div className="flex h-9 min-w-44 flex-1 items-center gap-2 rounded-control border border-line bg-surface px-2.5 transition-colors focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/15">
+                  <Icon name="search" className="size-3.5 shrink-0 text-faint" />
+                  <input
+                    ref={searchRef}
+                    id="task-search"
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search tasks"
+                    aria-label="Search tasks"
+                    className="h-full w-full min-w-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:appearance-none"
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      onClick={() => setQuery('')}
+                      aria-label="Clear search"
+                      className="grid size-6 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-ink"
+                    >
+                      <Icon name="x" className="size-3" />
+                    </button>
+                  ) : (
+                    <kbd className="shrink-0 rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] text-faint">
+                      /
+                    </kbd>
+                  )}
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Filter by status"
+                  className="flex items-center gap-0.5 rounded-control border border-line bg-surface p-0.5"
+                >
+                  {FILTERS.map((filter) => {
+                    const count =
+                      filter.value === 'all'
+                        ? tasks.length
+                        : filter.value === 'active'
+                          ? openCount
+                          : doneCount
+                    const active = status === filter.value
+                    return (
+                      <button
+                        key={filter.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setStatus(filter.value)}
+                        className={cx(
+                          'flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-xs transition-colors',
+                          active ? 'bg-raised text-ink' : 'text-faint hover:text-muted',
+                        )}
+                      >
+                        {filter.label}
+                        <span
+                          className={cx(
+                            'tabular rounded px-1 text-[10px]',
+                            active ? 'bg-accent/15 text-accent' : 'text-faint',
+                          )}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
+            </>
           )}
 
-          {phase === 'error' && (
-            <div className="px-6 py-14 text-center">
-              <Icon name="alert" className="mx-auto size-6 text-danger" />
-              <h2 className="mt-3 text-sm font-medium text-ink">Your tasks didn’t load</h2>
-              <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">
-                This browser blocked local storage. Allow site data, then retry.
-              </p>
-              <button
-                type="button"
-                onClick={() => void retry()}
-                className="mt-4 h-8 rounded-control border border-line-strong px-3 text-xs text-ink transition-colors hover:bg-hover"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {phase === 'ready' && visible.length === 0 && (
-            <div className="px-6 py-14 text-center">
-              <Icon
-                name={filtersActive ? 'search' : 'spark'}
-                className="mx-auto size-6 text-accent"
-              />
-              <h2 className="mt-3 text-balance text-sm font-medium text-ink">
-                {filtersActive ? 'Nothing matches.' : 'A clear slate.'}
-              </h2>
-              <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">
-                {filtersActive
-                  ? 'Try a different search, status, or tag.'
-                  : 'Add your first task above. Everything stays in this browser.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  if (filtersActive) {
-                    resetFilters()
-                  } else {
-                    composerRef.current?.focus()
-                  }
-                }}
-                className="mt-4 h-8 rounded-control border border-line-strong px-3 text-xs text-ink transition-colors hover:bg-hover"
-              >
-                {filtersActive ? 'Clear filters' : 'Write the first task'}
-              </button>
-            </div>
-          )}
-
-          {phase === 'ready' && visible.length > 0 && (
-            <ul className="divide-y divide-line/70">
-              {visible.map((task) => (
-                <TaskItem
-                  key={task.id}
-                  task={task}
-                  today={today}
-                  onToggle={toggle}
-                  onEdit={setEditingId}
-                  onDelete={removeTask}
-                  onTagClick={setTag}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] text-faint">
-          <p>
-            Saved in this browser only.
-            <span className="hidden sm:inline"> Press N for a new task, / to search.</span>
-          </p>
-          {doneCount > 0 && (
-            <button
-              type="button"
-              onClick={clearCompleted}
-              className="rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover hover:text-muted"
+          {phase !== 'ready' ? (
+            <section
+              aria-label="Tasks"
+              className="mt-4 overflow-hidden rounded-card border border-line bg-surface shadow-lift"
             >
-              Clear completed
-            </button>
+              {phase === 'loading' ? (
+                <div>
+                  <span role="status" className="sr-only">
+                    Loading tasks
+                  </span>
+                  <div aria-hidden="true" className="divide-y divide-line/70">
+                    {[0, 1, 2].map((row) => (
+                      <div key={row} className="flex gap-3 px-4 py-4">
+                        <div className="size-6 shrink-0 rounded-md bg-hover" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-3.5 w-2/5 rounded bg-hover" />
+                          <div className="h-2.5 w-1/4 rounded bg-hover" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="px-6 py-14 text-center">
+                  <Icon name="alert" className="mx-auto size-6 text-danger" />
+                  <h2 className="mt-3 text-sm font-medium text-ink">
+                    Your tasks didn’t load
+                  </h2>
+                  <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">
+                    This browser blocked local storage. Allow site data, then retry.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void retry()}
+                    className="mt-4 h-8 rounded-control border border-line-strong px-3 text-xs text-ink transition-colors hover:bg-hover"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+            </section>
+          ) : view === 'list' ? (
+            <section
+              aria-label="Tasks"
+              className="mt-4 overflow-hidden rounded-card border border-line bg-surface shadow-lift"
+            >
+              {visible.length === 0 ? (
+                <div className="px-6 py-14 text-center">
+                  <Icon
+                    name={filtersActive ? 'search' : 'spark'}
+                    className="mx-auto size-6 text-accent"
+                  />
+                  <h2 className="mt-3 text-balance text-sm font-medium text-ink">
+                    {filtersActive ? 'Nothing matches.' : 'A clear slate.'}
+                  </h2>
+                  <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">
+                    {filtersActive
+                      ? 'Try a different search, status, or tag.'
+                      : 'Add your first task above. Everything stays in this browser.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (filtersActive) {
+                        resetFilters()
+                      } else {
+                        composerRef.current?.focus()
+                      }
+                    }}
+                    className="mt-4 h-8 rounded-control border border-line-strong px-3 text-xs text-ink transition-colors hover:bg-hover"
+                  >
+                    {filtersActive ? 'Clear filters' : 'Write the first task'}
+                  </button>
+                </div>
+              ) : (
+                <ul className="divide-y divide-line/70">
+                  {visible.map((task) => (
+                    <TaskItem
+                      key={task.id}
+                      task={task}
+                      today={today}
+                      onToggle={toggle}
+                      onEdit={(id) => setDialog({ mode: 'edit', id })}
+                      onDelete={removeTask}
+                      onTagClick={setTag}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : (
+            <CalendarView
+              tasks={calendarTasks}
+              today={today}
+              onEdit={(id) => setDialog({ mode: 'edit', id })}
+              onCreate={(dateISO) => setDialog({ mode: 'create', dueDate: dateISO })}
+            />
           )}
-        </footer>
-      </main>
 
-      {editing && (
-        <EditTaskDialog
-          key={editing.id}
-          task={editing}
-          onClose={() => setEditingId(null)}
-          onSave={editTask}
+          <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] text-faint">
+            <p>
+              <span className="lg:hidden">Saved in this browser only. </span>
+              {view === 'list' ? (
+                <span className="hidden sm:inline">
+                  Press N for a new task, / to search.
+                </span>
+              ) : (
+                <span className="hidden sm:inline">
+                  Click a day to add a task; click a task to edit.
+                </span>
+              )}
+            </p>
+            {doneCount > 0 && (
+              <button
+                type="button"
+                onClick={clearCompleted}
+                className="rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover hover:text-muted"
+              >
+                Clear completed
+              </button>
+            )}
+          </footer>
+        </main>
+      </div>
+
+      {dialog?.mode === 'create' && (
+        <TaskFormDialog
+          key={`create-${dialog.dueDate ?? 'none'}`}
+          mode="create"
+          initialDueDate={dialog.dueDate}
+          onClose={() => setDialog(null)}
+          onSubmit={handleDialogSubmit}
+        />
+      )}
+
+      {dialog?.mode === 'edit' && editingTask && (
+        <TaskFormDialog
+          key={editingTask.id}
+          mode="edit"
+          task={editingTask}
+          onClose={() => setDialog(null)}
+          onSubmit={handleDialogSubmit}
         />
       )}
 

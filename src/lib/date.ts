@@ -15,7 +15,7 @@ const MONTHS = [
   'Dec',
 ]
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function pad(value: number): string {
   return String(value).padStart(2, '0')
@@ -99,4 +99,26 @@ export function formatToday(now: Date = new Date()): string {
     day: 'numeric',
     month: 'long',
   }).format(now)
+}
+
+export function monthOf(iso: string): string {
+  return iso.slice(0, 7)
+}
+
+export function formatMonth(month: string): string {
+  return new Intl.DateTimeFormat('en', {
+    month: 'long',
+    year: 'numeric',
+  }).format(parseISODate(`${month}-01`))
+}
+
+export function shiftMonth(month: string, delta: number): string {
+  return addMonths(`${month}-01`, delta).slice(0, 7)
+}
+
+/** Six week rows starting on Sunday, covering the whole month. */
+export function monthGrid(month: string): string[] {
+  const first = `${month}-01`
+  const start = addDays(first, -parseISODate(first).getDay())
+  return Array.from({ length: 42 }, (_, index) => addDays(start, index))
 }

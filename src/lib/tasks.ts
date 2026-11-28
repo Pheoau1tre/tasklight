@@ -154,25 +154,32 @@ export function sortTasks(tasks: Task[]): Task[] {
       return byCompletion || b.updatedAt.localeCompare(a.updatedAt)
     }
 
-    const byDue = (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31')
-    if (byDue !== 0) return byDue
-
     const byPriority = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]
     if (byPriority !== 0) return byPriority
+
+    const byDue = (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31')
+    if (byDue !== 0) return byDue
 
     return b.createdAt.localeCompare(a.createdAt)
   })
 }
 
-export function collectTags(tasks: Task[]): string[] {
-  const seen = new Map<string, string>()
+export interface TagCount {
+  tag: string
+  count: number
+}
+
+export function collectTagCounts(tasks: Task[]): TagCount[] {
+  const seen = new Map<string, TagCount>()
   for (const task of tasks) {
     for (const tag of task.tags) {
       const key = tag.toLowerCase()
-      if (!seen.has(key)) seen.set(key, tag)
+      const entry = seen.get(key)
+      if (entry) entry.count += 1
+      else seen.set(key, { tag, count: 1 })
     }
   }
-  return [...seen.values()].sort((a, b) => a.localeCompare(b))
+  return [...seen.values()].sort((a, b) => a.tag.localeCompare(b.tag))
 }
 
 export function countCompleted(tasks: Task[]): number {

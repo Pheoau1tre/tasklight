@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, formatDue, nextDueDate, todayISO } from './date'
+import {
+  addMonths,
+  formatDue,
+  formatMonth,
+  monthGrid,
+  monthOf,
+  nextDueDate,
+  shiftMonth,
+  todayISO,
+} from './date'
 
 describe('nextDueDate', () => {
   it('advances a daily task to tomorrow when due today', () => {
@@ -44,5 +53,23 @@ describe('formatDue', () => {
 describe('todayISO', () => {
   it('formats the local calendar date', () => {
     expect(todayISO(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+  })
+})
+
+describe('month helpers', () => {
+  it('builds six Sunday-first weeks covering the month', () => {
+    const grid = monthGrid('2026-09')
+    expect(grid).toHaveLength(42)
+    expect(grid[0]).toBe('2026-08-30')
+    expect(grid[41]).toBe('2026-10-10')
+    expect(grid).toContain('2026-09-01')
+    expect(grid).toContain('2026-09-30')
+  })
+
+  it('shifts across year boundaries and formats labels', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(formatMonth('2026-11')).toBe('November 2026')
+    expect(monthOf('2026-11-28')).toBe('2026-11')
   })
 })

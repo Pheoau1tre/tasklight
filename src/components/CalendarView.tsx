@@ -1,0 +1,255 @@
+import { useMemo, useState } from 'react'
+import { cx } from '../lib/cx'
+import {
+  WEEKDAYS,
+  formatDue,
+  formatMonth,
+  monthGrid,
+  monthOf,
+  shiftMonth,
+} from '../lib/date'
+import type { Task } from '../types'
+import { Icon } from './Icon'
+
+interface CalendarViewProps {
+  tasks: Task[]
+  today: string
+  onEdit: (id: string) => void
+  onCreate: (dateISO: string) => void
+}
+
+const DOT: Record<Task['priority'], string> = {
+  low: 'bg-low',
+  medium: 'bg-medium',
+  high: 'bg-high',
+}
+
+export function CalendarView({ tasks, today, onEdit, onCreate }: CalendarViewProps) {
+  const [month, setMonth] = useState(() => monthOf(today))
+  const days = useMemo(() => monthGrid(month), [month])
+  const monthTasks = useMemo(
+    () =>
+      tasks
+        .filter((task) => task.dueDate?.startsWith(month))
+        .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '')),
+    [tasks, month],
+  )
+
+  const byDate = useMemo(() => {
+    const map = new Map<string, Task[]>()
+    for (const task of tasks) {
+      if (!task.dueDate) continue
+      const group = map.get(task.dueDate)
+      if (group) group.push(task)
+      else map.set(task.dueDate, [task])
+    }
+    return map
+  }, [tasks])
+
+  return (
+    <div>
+      <section
+        aria-label="Task calendar"
+        className="overflow-hidden rounded-card border border-line bg-surface shadow-lift"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <div className="flex items-center gap-1.5">
+            <h2 className="mr-1 text-sm font-semibold tracking-tight text-ink">
+              {formatMonth(month)}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setMonth((current) => shiftMonth(current, -1))}
+              aria-label="Previous month"
+              className="grid size-7 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-ink"
+            >
+              <Icon name="chevron-left" className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMonth((current) => shiftMonth(current, 1))}
+              aria-label="Next month"
+              className="grid size-7 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-ink"
+            >
+              <Icon name="chevron-right" className="size-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMonth(monthOf(today))}
+              className="h-8 rounded-control border border-line px-2.5 text-xs text-muted transition-colors hover:border-line-strong hover:text-ink"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => onCreate(today)}
+              className="flex h-8 items-center gap-1.5 rounded-control bg-accent px-3 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong active:translate-y-px"
+            >
+              <Icon name="plus" className="size-3.5" strokeWidth={2.25} />
+              Add task
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div>
+            <div className="grid grid-cols-7 border-b border-line bg-canvas/40">
+              {WEEKDAYS.map((day) => (
+                <div
+                  key={day}
+                  className="py-2 text-center text-[10px] font-medium uppercase tracking-wider text-faint"
+                >
+                  {day}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-px bg-line">
+              {days.map((date) => {
+                const inMonth = date.startsWith(month)
+                const isToday = date === today
+                const dayTasks = byDate.get(date) ?? []
+                const shown = dayTasks.slice(0, 2)
+                const extra = dayTasks.length - shown.length
+
+                return (
+                  <div
+                    key={date}
+                    className={cx(
+                      'group flex min-h-24 flex-col p-1.5 transition-colors hover:bg-hover/40 sm:min-h-28',
+                      inMonth ? 'bg-surface' : 'bg-canvas/60',
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={cx(
+                          'tabular grid size-6 place-items-center rounded-full text-[11px]',
+                          isToday
+                            ? 'bg-accent font-semibold text-accent-ink'
+                            : inMonth
+                              ? 'text-muted'
+                              : 'text-faint',
+                        )}
+                      >
+                        {Number(date.slice(8, 10))}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onCreate(date)}
+                        aria-label={`Add task on ${formatDue(date, today)}`}
+                        className="grid size-6 place-items-center rounded-md text-faint opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 max-sm:opacity-100"
+                      >
+                        <Icon name="plus" className="size-3.5" />
+                      </button>
+                    </div>
+
+                    <span className="sr-only">
+                      {dayTasks.length} {dayTasks.length === 1 ? 'task' : 'tasks'}
+                    </span>
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:hidden" aria-hidden="true">
+                      {dayTasks.slice(0, 7).map((task) => (
+                        <span
+                          key={task.id}
+                          className={cx(
+                            'size-1.5 rounded-full',
+                            DOT[task.priority],
+                            task.completed && 'opacity-40',
+                          )}
+                        />
+                      ))}
+                      {dayTasks.length > 7 && (
+                        <span className="text-[9px] leading-none text-faint">
+                          +{dayTasks.length - 7}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-1 hidden space-y-0.5 sm:block">
+                      {shown.map((task) => (
+                        <button
+                          key={task.id}
+                          type="button"
+                          onClick={() => onEdit(task.id)}
+                          title={task.title}
+                          className={cx(
+                            'flex h-6 w-full items-center gap-1 rounded px-1 text-left text-[11px] leading-none transition-colors hover:bg-hover',
+                            task.completed
+                              ? 'text-faint line-through'
+                              : 'text-muted hover:text-ink',
+                          )}
+                        >
+                          <span
+                            className={cx(
+                              'size-1.5 shrink-0 rounded-full',
+                              DOT[task.priority],
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{task.title}</span>
+                        </button>
+                      ))}
+                      {extra > 0 && (
+                        <p className="px-1 text-[10px] text-faint" title={`${extra} more in list view`}>
+                          +{extra} more
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-line px-2 py-2 sm:hidden">
+          <p className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wider text-faint">
+            Scheduled this month
+          </p>
+          {monthTasks.length === 0 ? (
+            <p className="px-1 py-2 text-xs text-faint">Nothing scheduled.</p>
+          ) : (
+            <ul className="space-y-0.5">
+              {monthTasks.map((task) => (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    onClick={() => onEdit(task.id)}
+                    className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors hover:bg-hover"
+                  >
+                    <span className="tabular w-16 shrink-0 text-[10.5px] text-faint">
+                      {task.dueDate ? formatDue(task.dueDate, today) : ''}
+                    </span>
+                    <span
+                      className={cx(
+                        'size-1.5 shrink-0 rounded-full',
+                        DOT[task.priority],
+                        task.completed && 'opacity-40',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span
+                      className={cx(
+                        'truncate',
+                        task.completed ? 'text-faint line-through' : 'text-muted',
+                      )}
+                    >
+                      {task.title}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <p className="mt-2 px-1 text-[11px] text-faint">
+        Tasks without a due date appear in list view only.
+      </p>
+    </div>
+  )
+}

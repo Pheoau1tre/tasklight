@@ -4,6 +4,8 @@ export type Recurrence = 'none' | 'daily' | 'weekly' | 'monthly'
 
 export type StatusFilter = 'all' | 'active' | 'done'
 
+export type ViewMode = 'list' | 'calendar'
+
 export interface Task {
   id: string
   title: string

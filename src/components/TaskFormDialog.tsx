@@ -4,10 +4,12 @@ import type { Priority, Recurrence, Task, TaskFields } from '../types'
 import { Icon } from './Icon'
 import { PriorityPicker } from './PriorityPicker'
 
-interface EditTaskDialogProps {
-  task: Task
+interface TaskFormDialogProps {
+  mode: 'create' | 'edit'
+  task?: Task
+  initialDueDate?: string | null
   onClose: () => void
-  onSave: (id: string, fields: TaskFields) => void
+  onSubmit: (fields: TaskFields) => void
 }
 
 const RECURRENCE_OPTIONS: Array<{ value: Recurrence; label: string }> = [
@@ -17,14 +19,21 @@ const RECURRENCE_OPTIONS: Array<{ value: Recurrence; label: string }> = [
   { value: 'monthly', label: 'Monthly' },
 ]
 
-export function EditTaskDialog({ task, onClose, onSave }: EditTaskDialogProps) {
+export function TaskFormDialog({
+  mode,
+  task,
+  initialDueDate,
+  onClose,
+  onSubmit,
+}: TaskFormDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const fieldId = useId()
-  const [title, setTitle] = useState(task.title)
-  const [priority, setPriority] = useState<Priority>(task.priority)
-  const [dueDate, setDueDate] = useState(task.dueDate ?? '')
-  const [recurrence, setRecurrence] = useState<Recurrence>(task.recurrence)
-  const [tags, setTags] = useState(task.tags.join(', '))
+  const [title, setTitle] = useState(task?.title ?? '')
+  const [priority, setPriority] = useState<Priority>(task?.priority ?? 'medium')
+  const [dueDate, setDueDate] = useState(task?.dueDate ?? initialDueDate ?? '')
+  const [recurrence, setRecurrence] = useState<Recurrence>(task?.recurrence ?? 'none')
+  const [tags, setTags] = useState(task?.tags.join(', ') ?? '')
+  const creating = mode === 'create'
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -42,7 +51,7 @@ export function EditTaskDialog({ task, onClose, onSave }: EditTaskDialogProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!title.trim()) return
-    onSave(task.id, {
+    onSubmit({
       title,
       priority,
       dueDate: dueDate || null,
@@ -67,7 +76,7 @@ export function EditTaskDialog({ task, onClose, onSave }: EditTaskDialogProps) {
       <form onSubmit={handleSubmit}>
         <div className="flex items-center justify-between gap-4 px-5 pb-1 pt-4">
           <h2 id={`${fieldId}-heading`} className="text-base font-semibold tracking-tight">
-            Edit task
+            {creating ? 'New task' : 'Edit task'}
           </h2>
           <button
             type="button"
@@ -187,7 +196,7 @@ export function EditTaskDialog({ task, onClose, onSave }: EditTaskDialogProps) {
             disabled={!title.trim()}
             className="h-9 rounded-control bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-faint"
           >
-            Save changes
+            {creating ? 'Add task' : 'Save changes'}
           </button>
         </div>
       </form>
