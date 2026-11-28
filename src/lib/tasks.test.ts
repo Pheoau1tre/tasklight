@@ -5,6 +5,7 @@ import {
   collectTagCounts,
   createTask,
   filterTasks,
+  groupTasks,
   isTask,
   normalizeTags,
   sortTasks,
@@ -101,6 +102,52 @@ describe('sortTasks', () => {
       'high no due',
       'low urgent',
       'done',
+    ])
+  })
+})
+
+describe('groupTasks', () => {
+  it('buckets by relative date and keeps priority order inside groups', () => {
+    const today = '2026-11-28'
+    const grouped = groupTasks(
+      [
+        task({ title: 'overdue', dueDate: '2026-11-20' }),
+        task({ title: 'today high', dueDate: today, priority: 'high' }),
+        task({ title: 'today low', dueDate: today, priority: 'low' }),
+        task({ title: 'tomorrow', dueDate: '2026-11-29' }),
+        task({ title: 'later', dueDate: '2026-12-10' }),
+        task({ title: 'someday' }),
+        task({
+          title: 'done',
+          dueDate: today,
+          completed: true,
+          completedAt: '2026-11-28T10:00:00Z',
+        }),
+      ],
+      today,
+    )
+
+    expect(grouped.map((group) => group.id)).toEqual([
+      'overdue',
+      'today',
+      'tomorrow',
+      'upcoming',
+      'someday',
+      'done',
+    ])
+    expect(grouped[1]?.tasks.map((item) => item.title)).toEqual([
+      'today high',
+      'today low',
+    ])
+  })
+
+  it('omits empty groups', () => {
+    expect(groupTasks([task({ title: 'today', dueDate: '2026-11-28' })], '2026-11-28')).toEqual([
+      {
+        id: 'today',
+        label: 'Today',
+        tasks: [expect.objectContaining({ title: 'today' })],
+      },
     ])
   })
 })

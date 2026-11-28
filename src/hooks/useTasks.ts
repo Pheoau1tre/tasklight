@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDue } from '../lib/date'
-import { deleteTask as deleteStoredTask, deleteTasks, loadTasks, saveTask } from '../lib/db'
+import {
+  deleteTask as deleteStoredTask,
+  deleteTasks,
+  loadTasks,
+  replaceAllTasks as replaceAllStored,
+  saveTask,
+} from '../lib/db'
 import { appendComment, createTask, sortTasks, toggleTask, updateTask } from '../lib/tasks'
 import { RECURRENCE_LABEL, type Task, type TaskFields } from '../types'
 
@@ -21,6 +27,8 @@ export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [phase, setPhase] = useState<LoadPhase>('loading')
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [pendingWrites, setPendingWrites] = useState(0)
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null)
   const tasksRef = useRef<Task[]>([])
   const removedIds = useRef(new Set<string>())
   const noticeId = useRef(0)
@@ -56,6 +64,7 @@ export function useTasks() {
         for (const id of removedIds.current) merged.delete(id)
         removedIds.current.clear()
         commit(sortTasks([...merged.values()]))
+        setLastSavedAt(Date.now())
         setPhase('ready')
       })
       .catch(() => {
@@ -69,8 +78,10 @@ export function useTasks() {
   /** Writes are optimistic; a failure re-reads IndexedDB so the UI cannot drift. */
   const persist = useCallback(
     async (work: () => Promise<void>) => {
+      setPendingWrites((count) => count + 1)
       try {
         await work()
+        setLastSavedAt(Date.now())
       } catch {
         notify('Could not save to this browser. Restoring stored tasks.')
         try {
@@ -78,6 +89,8 @@ export function useTasks() {
         } catch {
           setPhase('error')
         }
+      } finally {
+        setPendingWrites((count) => count - 1)
       }
     },
     [notify, reload],
@@ -129,6 +142,24 @@ export function useTasks() {
     [commit, notify, persist],
   )
 
+  const replaceAll = useCallback(
+    (next: Task[]) => {
+      const previous = tasksRef.current
+      const sorted = sortTasks(next)
+      commit(sorted)
+      void persist(() => replaceAllStored(sorted))
+      const noun = sorted.length === 1 ? 'task' : 'tasks'
+      notify(`Imported ${sorted.length} ${noun}.`, {
+        label: 'Undo',
+        run: () => {
+          commit(previous)
+          void persist(() => replaceAllStored(previous))
+        },
+      })
+    },
+    [commit, notify, persist],
+  )
+
   const removeTask = useCallback(
     (id: string) => {
       const target = tasksRef.current.find((task) => task.id === id)
@@ -175,8 +206,11 @@ export function useTasks() {
     tasks,
     phase,
     notice,
+    saving: pendingWrites > 0,
+    lastSavedAt,
     dismissNotice,
     retry: reload,
+    replaceAll,
     addTask,
     editTask,
     comment,

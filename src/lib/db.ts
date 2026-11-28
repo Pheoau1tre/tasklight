@@ -93,6 +93,15 @@ export async function deleteTask(id: string): Promise<void> {
   await transactionDone(transaction)
 }
 
+export async function replaceAllTasks(tasks: Task[]): Promise<void> {
+  const db = await openDatabase()
+  const transaction = db.transaction(STORE, 'readwrite')
+  const store = transaction.objectStore(STORE)
+  store.clear()
+  for (const task of tasks) store.put(task)
+  await transactionDone(transaction)
+}
+
 export async function deleteTasks(ids: string[]): Promise<void> {
   if (ids.length === 0) return
   const db = await openDatabase()

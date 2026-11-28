@@ -8,24 +8,23 @@ instantly.
 
 - Create, edit, complete, and delete tasks with optimistic UI
 - Priorities (low / medium / high), due dates, and tags
-- List and month-calendar views with a sidebar for views, tags, and counts
-- Add a task from a day's `+` button (date prefilled) and edit it in place
-- Calendar tasks are priority-edged cards with an inline done toggle
-- Task bio notes, available while creating or editing a task
-- Per-task comments, separated into a tab in the task window
-- Priority-first ordering: high, then medium, then low; due date breaks ties
+- Date groups in list view: Overdue, Today, Tomorrow, Upcoming, No date, Completed
+- Priority-first ordering inside each group
+- Month calendar with fixed rows, a per-day panel, and hover-only quick add
+- Task sheet with autosave, inline metadata, bio notes, and a Comments tab
 - Repeating tasks (daily / weekly / monthly): completing one rolls it to its
   next due date instead of duplicating it
-- Search, status filters, and tag filters
-- Command palette and keyboard-first workflow
-- Undo for deletes and bulk clearing
+- Search, status filters, tag filters, and a command palette
+- JSON export and import with an undoable replace flow
+- Saved-state indicator, PWA manifest, app icons, and an OG share card
+- Undo for deletes, bulk clearing, and imports
 - Accessible native dialogs, labelled controls, and visible focus states
 
 ## Shortcuts
 
 | Key | Action |
 | --- | --- |
-| `N` | Focus the composer in list view; open a dated task dialog in calendar view |
+| `N` | Focus the composer in list view; open a dated task sheet in calendar view |
 | `/` | Focus search |
 | `Cmd/Ctrl + K` | Open the command palette |
 | `Esc` | Close a dialog or the palette |
@@ -33,8 +32,9 @@ instantly.
 
 ## Stack
 
-React 19, TypeScript, Vite, Tailwind CSS v4, IndexedDB. No backend, no auth,
-no state library. Recurrence and filtering logic is pure and unit-tested.
+React 19, TypeScript, Vite, Tailwind CSS v4, Manrope Variable, IndexedDB. No
+backend, no auth, no state library. Recurrence and grouping logic is pure and
+unit-tested.
 
 Due dates are local calendar dates (`YYYY-MM-DD`), so a task does not shift
 across time zones. Monthly repeats stay anchored to the original day of month
@@ -53,5 +53,6 @@ npm run typecheck  # tsc -b
 
 ## Data
 
-Tasks live in the `tasklight` IndexedDB database, object store `tasks`. Clearing
-site data removes them; there is no sync or export yet.
+Tasks live in the `tasklight` IndexedDB database, object store `tasks`.
+Export a JSON backup from Settings before clearing site data. There is no
+account or sync.

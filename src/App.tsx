@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BrandMark } from './components/BrandMark'
 import { CalendarView } from './components/CalendarView'
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette'
 import { Composer } from './components/Composer'
 import { Icon } from './components/Icon'
+import { SettingsDialog } from './components/SettingsDialog'
 import { Sidebar } from './components/Sidebar'
-import { TaskFormDialog } from './components/TaskFormDialog'
 import { TaskItem } from './components/TaskItem'
+import { TaskSheet } from './components/TaskSheet'
 import { Toaster } from './components/Toaster'
 import { useTasks } from './hooks/useTasks'
 import { cx } from './lib/cx'
 import { formatToday, todayISO } from './lib/date'
-import { collectTagCounts, countCompleted, filterTasks } from './lib/tasks'
+import { collectTagCounts, countCompleted, filterTasks, groupTasks } from './lib/tasks'
 import type { StatusFilter, TaskFields, ViewMode } from './types'
 
 const FILTERS: Array<{ value: StatusFilter; label: string }> = [
@@ -37,8 +39,11 @@ export default function App() {
     tasks,
     phase,
     notice,
+    saving,
+    lastSavedAt,
     dismissNotice,
     retry,
+    replaceAll,
     addTask,
     editTask,
     comment,
@@ -53,6 +58,7 @@ export default function App() {
   const [tag, setTag] = useState<string | null>(null)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [today] = useState(todayISO)
   const composerRef = useRef<HTMLInputElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -72,6 +78,7 @@ export default function App() {
     () => filterTasks(tasks, { status: 'all', query: '', tag: activeTag }),
     [tasks, activeTag],
   )
+  const groups = useMemo(() => groupTasks(visible, today), [visible, today])
   const editingTask =
     dialog?.mode === 'edit' ? (tasks.find((task) => task.id === dialog.id) ?? null) : null
   const filtersActive = status !== 'all' || query.trim() !== '' || activeTag !== null
@@ -100,10 +107,8 @@ export default function App() {
     setStatus('all')
   }
 
-  function handleDialogSubmit(fields: TaskFields) {
-    if (!dialog) return
-    if (dialog.mode === 'create') addTask(fields)
-    else editTask(dialog.id, fields)
+  function handleCreate(fields: TaskFields) {
+    addTask(fields)
   }
 
   useEffect(() => {
@@ -114,7 +119,7 @@ export default function App() {
         setPaletteOpen((open) => !open)
         return
       }
-      if (mod || event.altKey || paletteOpen || dialog) return
+      if (mod || event.altKey || paletteOpen || dialog || settingsOpen) return
       const target = event.target
       if (
         target instanceof HTMLElement &&
@@ -133,7 +138,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [paletteOpen, dialog, startNewTask, focusSearch])
+  }, [paletteOpen, dialog, settingsOpen, startNewTask, focusSearch])
 
   const commands: PaletteCommand[] = [
     {
@@ -161,6 +166,12 @@ export default function App() {
       label: 'Open calendar view',
       keywords: 'month schedule',
       run: () => setView('calendar'),
+    },
+    {
+      id: 'settings',
+      label: 'Open settings',
+      keywords: 'backup export import shortcuts',
+      run: () => setSettingsOpen(true),
     },
     { id: 'all', label: 'Show all tasks', run: () => showStatus('all') },
     {
@@ -207,16 +218,17 @@ export default function App() {
           onTagChange={setTag}
           openCount={openCount}
           doneCount={doneCount}
+          saving={saving}
+          lastSavedAt={lastSavedAt}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         <main id="main" className="min-w-0 flex-1">
           <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5">
-                <span className="grid size-8 place-items-center rounded-[10px] border border-line bg-surface shadow-lift">
-                  <Icon name="check" className="size-4 text-accent" strokeWidth={2.5} />
-                </span>
-                <h1 className="text-[22px] font-semibold tracking-tight text-ink">
+                <BrandMark className="size-8 shadow-lift" />
+                <h1 className="text-[22px] font-bold tracking-tight text-ink">
                   tasklight
                 </h1>
               </div>
@@ -418,7 +430,7 @@ export default function App() {
           ) : view === 'list' ? (
             <section
               aria-label="Tasks"
-              className="mt-4 overflow-hidden rounded-card border border-line bg-surface shadow-lift"
+              className="mt-4 overflow-hidden rounded-card border border-line bg-surface shadow-lift [animation:rise_180ms_ease-out]"
             >
               {visible.length === 0 ? (
                 <div className="px-6 py-14 text-center">
@@ -449,19 +461,43 @@ export default function App() {
                   </button>
                 </div>
               ) : (
-                <ul className="divide-y divide-line/70">
-                  {visible.map((task) => (
-                    <TaskItem
-                      key={task.id}
-                      task={task}
-                      today={today}
-                      onToggle={toggle}
-                      onEdit={(id) => setDialog({ mode: 'edit', id })}
-                      onDelete={removeTask}
-                      onTagClick={setTag}
-                    />
+                <div className="divide-y divide-line/70">
+                  {groups.map((group) => (
+                    <div key={group.id}>
+                      <div
+                        className={cx(
+                          'flex items-center gap-2 px-4 py-2',
+                          group.id === 'overdue' ? 'bg-high/[0.05]' : 'bg-canvas/30',
+                        )}
+                      >
+                        <h2
+                          className={cx(
+                            'text-[10px] font-semibold uppercase tracking-[0.14em]',
+                            group.id === 'overdue' ? 'text-danger' : 'text-faint',
+                          )}
+                        >
+                          {group.label}
+                        </h2>
+                        <span className="tabular text-[10px] text-faint">
+                          {group.tasks.length}
+                        </span>
+                      </div>
+                      <ul className="divide-y divide-line/60">
+                        {group.tasks.map((task) => (
+                          <TaskItem
+                            key={task.id}
+                            task={task}
+                            today={today}
+                            onToggle={toggle}
+                            onEdit={(id) => setDialog({ mode: 'edit', id })}
+                            onDelete={removeTask}
+                            onTagClick={setTag}
+                          />
+                        ))}
+                      </ul>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
             </section>
           ) : (
@@ -483,41 +519,60 @@ export default function App() {
                 </span>
               ) : (
                 <span className="hidden sm:inline">
-                  Click a day to add a task; click a task to edit.
+                  Click a day for its tasks; use + on a day to add.
                 </span>
               )}
             </p>
-            {doneCount > 0 && (
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={clearCompleted}
+                onClick={() => setSettingsOpen(true)}
                 className="rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover hover:text-muted"
               >
-                Clear completed
+                Settings
               </button>
-            )}
+              {doneCount > 0 && (
+                <button
+                  type="button"
+                  onClick={clearCompleted}
+                  className="rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover hover:text-muted"
+                >
+                  Clear completed
+                </button>
+              )}
+            </div>
           </footer>
         </main>
       </div>
 
       {dialog?.mode === 'create' && (
-        <TaskFormDialog
+        <TaskSheet
           key={`create-${dialog.dueDate ?? 'none'}`}
           mode="create"
           initialDueDate={dialog.dueDate}
           onClose={() => setDialog(null)}
-          onSubmit={handleDialogSubmit}
+          onCreate={handleCreate}
         />
       )}
 
       {dialog?.mode === 'edit' && editingTask && (
-        <TaskFormDialog
+        <TaskSheet
           key={editingTask.id}
           mode="edit"
           task={editingTask}
           onClose={() => setDialog(null)}
-          onSubmit={handleDialogSubmit}
+          onAutosave={(fields) => editTask(editingTask.id, fields)}
           onAddComment={(body) => comment(editingTask.id, body)}
+        />
+      )}
+
+      {settingsOpen && (
+        <SettingsDialog
+          tasks={tasks}
+          saving={saving}
+          lastSavedAt={lastSavedAt}
+          onImport={replaceAll}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
 

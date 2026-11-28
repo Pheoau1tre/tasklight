@@ -9,17 +9,18 @@ import {
 } from 'react'
 import { cx } from '../lib/cx'
 import { normalizeTags } from '../lib/tasks'
-import type { Priority, Recurrence, Task, TaskFields } from '../types'
+import type { Recurrence, Task, TaskFields } from '../types'
 import { BioField } from './BioField'
 import { Icon } from './Icon'
 import { PriorityPicker } from './PriorityPicker'
 
-interface TaskFormDialogProps {
+interface TaskSheetProps {
   mode: 'create' | 'edit'
   task?: Task
   initialDueDate?: string | null
   onClose: () => void
-  onSubmit: (fields: TaskFields) => void
+  onCreate?: (fields: TaskFields) => void
+  onAutosave?: (fields: TaskFields) => void
   onAddComment?: (body: string) => void
 }
 
@@ -44,25 +45,30 @@ const RECURRENCE_OPTIONS: Array<{ value: Recurrence; label: string }> = [
 
 type Tab = 'details' | 'comments'
 
-export function TaskFormDialog({
+export function TaskSheet({
   mode,
   task,
   initialDueDate,
   onClose,
-  onSubmit,
+  onCreate,
+  onAutosave,
   onAddComment,
-}: TaskFormDialogProps) {
+}: TaskSheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const fieldId = useId()
-  const [title, setTitle] = useState(task?.title ?? '')
-  const [priority, setPriority] = useState<Priority>(task?.priority ?? 'medium')
-  const [dueDate, setDueDate] = useState(task?.dueDate ?? initialDueDate ?? '')
-  const [recurrence, setRecurrence] = useState<Recurrence>(task?.recurrence ?? 'none')
-  const [tags, setTags] = useState(task?.tags.join(', ') ?? '')
-  const [bio, setBio] = useState(task?.bio ?? '')
+  const creating = mode === 'create'
+  const [draft, setDraft] = useState<TaskFields>(() => ({
+    title: task?.title ?? '',
+    priority: task?.priority ?? 'medium',
+    dueDate: task?.dueDate ?? initialDueDate ?? null,
+    tags: task?.tags ?? [],
+    recurrence: task?.recurrence ?? 'none',
+    bio: task?.bio ?? '',
+  }))
+  const [tagsText, setTagsText] = useState(task?.tags.join(', ') ?? '')
   const [commentDraft, setCommentDraft] = useState('')
   const [tab, setTab] = useState<Tab>('details')
-  const creating = mode === 'create'
+  const dirty = useRef(false)
   const comments = task?.comments ?? []
 
   useEffect(() => {
@@ -70,7 +76,32 @@ export function TaskFormDialog({
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
 
+  useEffect(() => {
+    if (creating || !dirty.current || !draft.title.trim()) return
+    const timer = window.setTimeout(() => {
+      dirty.current = false
+      onAutosave?.({ ...draft, tags: normalizeTags(tagsText) })
+    }, 450)
+    return () => window.clearTimeout(timer)
+  }, [creating, draft, tagsText, onAutosave])
+
+  function fields(): TaskFields {
+    return { ...draft, tags: normalizeTags(tagsText) }
+  }
+
+  function patch(partial: Partial<TaskFields>) {
+    dirty.current = true
+    setDraft((current) => ({ ...current, ...partial }))
+  }
+
+  function flush() {
+    if (creating || !dirty.current || !draft.title.trim()) return
+    dirty.current = false
+    onAutosave?.(fields())
+  }
+
   function close() {
+    flush()
     dialogRef.current?.close()
   }
 
@@ -80,15 +111,10 @@ export function TaskFormDialog({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!title.trim()) return
-    onSubmit({
-      title,
-      priority,
-      dueDate: dueDate || null,
-      tags: normalizeTags(tags),
-      recurrence: dueDate ? recurrence : 'none',
-      bio,
-    })
+    if (creating) {
+      if (!draft.title.trim()) return
+      onCreate?.(fields())
+    }
     close()
   }
 
@@ -109,8 +135,6 @@ export function TaskFormDialog({
     )
   }
 
-  const toggleTab = (next: Tab) => setTab(next)
-
   return (
     <dialog
       ref={dialogRef}
@@ -121,17 +145,22 @@ export function TaskFormDialog({
       }}
       onClick={handleBackdropClick}
       aria-labelledby={`${fieldId}-heading`}
-      className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-[#040507]/75 backdrop:backdrop-blur-[3px]"
+      className="task-sheet fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none overflow-y-auto rounded-none border-0 border-l border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-[#040507]/70 backdrop:backdrop-blur-sm sm:w-[min(92vw,30rem)]"
     >
-      <form onSubmit={handleSubmit}>
-        <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-4">
-          <h2 id={`${fieldId}-heading`} className="text-base font-semibold tracking-tight">
-            {creating ? 'New task' : 'Edit task'}
-          </h2>
+      <form onSubmit={handleSubmit} className="flex min-h-full flex-col">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+          <div>
+            <h2 id={`${fieldId}-heading`} className="text-base font-semibold tracking-tight">
+              {creating ? 'New task' : 'Task details'}
+            </h2>
+            <p className="mt-0.5 text-[11px] text-faint">
+              {creating ? 'Add the essentials, then refine later.' : 'Changes save automatically.'}
+            </p>
+          </div>
           <button
             type="button"
             onClick={close}
-            aria-label="Close editor"
+            aria-label="Close task details"
             className="grid size-8 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-ink"
           >
             <Icon name="x" className="size-4" />
@@ -162,7 +191,7 @@ export function TaskFormDialog({
                   aria-selected={active}
                   aria-controls={`${fieldId}-panel-${item}`}
                   tabIndex={active ? 0 : -1}
-                  onClick={() => toggleTab(item)}
+                  onClick={() => setTab(item)}
                   className={cx(
                     'relative h-9 px-2.5 text-xs transition-colors',
                     active ? 'text-ink' : 'text-faint hover:text-muted',
@@ -198,8 +227,8 @@ export function TaskFormDialog({
               </label>
               <input
                 id={`${fieldId}-title`}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                value={draft.title}
+                onChange={(event) => patch({ title: event.target.value })}
                 maxLength={200}
                 autoFocus
                 className="h-10 w-full rounded-control border border-line bg-canvas px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent/60"
@@ -210,7 +239,10 @@ export function TaskFormDialog({
               <span className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint">
                 Priority
               </span>
-              <PriorityPicker value={priority} onChange={setPriority} />
+              <PriorityPicker
+                value={draft.priority}
+                onChange={(priority) => patch({ priority })}
+              />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -226,11 +258,13 @@ export function TaskFormDialog({
                   <input
                     id={`${fieldId}-due`}
                     type="date"
-                    value={dueDate}
+                    value={draft.dueDate ?? ''}
                     onChange={(event) => {
                       const value = event.target.value
-                      setDueDate(value)
-                      if (!value) setRecurrence('none')
+                      patch({
+                        dueDate: value || null,
+                        recurrence: value ? draft.recurrence : 'none',
+                      })
                     }}
                     className="h-full w-full bg-transparent text-sm text-ink outline-none [&::-webkit-calendar-picker-indicator]:opacity-60"
                   />
@@ -248,9 +282,11 @@ export function TaskFormDialog({
                   <Icon name="repeat" className="size-4 shrink-0 text-faint" />
                   <select
                     id={`${fieldId}-repeat`}
-                    value={recurrence}
-                    disabled={!dueDate}
-                    onChange={(event) => setRecurrence(event.target.value as Recurrence)}
+                    value={draft.recurrence}
+                    disabled={!draft.dueDate}
+                    onChange={(event) =>
+                      patch({ recurrence: event.target.value as Recurrence })
+                    }
                     className="h-full w-full bg-transparent text-sm text-ink outline-none disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {RECURRENCE_OPTIONS.map((option) => (
@@ -274,15 +310,18 @@ export function TaskFormDialog({
                 <Icon name="tag" className="size-4 shrink-0 text-faint" />
                 <input
                   id={`${fieldId}-tags`}
-                  value={tags}
-                  onChange={(event) => setTags(event.target.value)}
+                  value={tagsText}
+                  onChange={(event) => {
+                    dirty.current = true
+                    setTagsText(event.target.value)
+                  }}
                   placeholder="work, home"
                   className="h-full w-full bg-transparent text-sm text-ink outline-none placeholder:text-faint"
                 />
               </div>
             </div>
 
-            <BioField value={bio} onChange={setBio} />
+            <BioField value={draft.bio} onChange={(bio) => patch({ bio })} />
           </div>
         )}
 
@@ -339,21 +378,33 @@ export function TaskFormDialog({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
-          <button
-            type="button"
-            onClick={close}
-            className="h-9 rounded-control px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-ink"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={!title.trim()}
-            className="h-9 rounded-control bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-faint"
-          >
-            {creating ? 'Add task' : 'Save changes'}
-          </button>
+        <div className="mt-auto flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
+          {creating ? (
+            <>
+              <button
+                type="button"
+                onClick={close}
+                className="h-9 rounded-control px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!draft.title.trim()}
+                className="h-9 rounded-control bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-faint"
+              >
+                Add task
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={close}
+              className="h-9 rounded-control bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+            >
+              Done
+            </button>
+          )}
         </div>
       </form>
     </dialog>

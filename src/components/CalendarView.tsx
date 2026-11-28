@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { cx } from '../lib/cx'
 import {
   WEEKDAYS,
   formatDue,
+  formatFullDate,
   formatMonth,
   monthGrid,
   monthOf,
@@ -60,6 +61,125 @@ function DoneToggle({ task, onToggle }: { task: Task; onToggle: (id: string) => 
   )
 }
 
+interface DayPanelProps {
+  date: string
+  tasks: Task[]
+  onClose: () => void
+  onEdit: (id: string) => void
+  onCreate: (dateISO: string) => void
+  onToggle: (id: string) => void
+}
+
+function DayPanel({
+  date,
+  tasks,
+  onClose,
+  onEdit,
+  onCreate,
+  onToggle,
+}: DayPanelProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+
+  function close() {
+    dialogRef.current?.close()
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      onCancel={(event) => {
+        event.preventDefault()
+        close()
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) close()
+      }}
+      aria-labelledby="day-panel-title"
+      className="m-auto max-h-[90dvh] w-[min(94vw,26rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-[#040507]/75 backdrop:backdrop-blur-[3px] [animation:pop_180ms_ease-out]"
+    >
+      <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div>
+          <p className="text-[10px] font-medium uppercase tracking-wider text-faint">
+            Selected day
+          </p>
+          <h2 id="day-panel-title" className="mt-0.5 text-base font-semibold tracking-tight">
+            {formatFullDate(date)}
+          </h2>
+          <p className="mt-0.5 text-[11px] text-faint">
+            {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={close}
+          aria-label="Close day"
+          className="grid size-8 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-ink"
+        >
+          <Icon name="x" className="size-4" />
+        </button>
+      </div>
+
+      <div className="px-4 py-4">
+        {tasks.length === 0 ? (
+          <p className="py-3 text-center text-xs text-faint">Nothing scheduled.</p>
+        ) : (
+          <ul className="space-y-1">
+            {tasks.map((task) => (
+              <li
+                key={task.id}
+                className={cx(
+                  'flex items-center gap-2 rounded-control border border-l-2 border-line bg-raised p-1.5',
+                  EDGE[task.priority],
+                  task.completed && 'opacity-60',
+                )}
+              >
+                <DoneToggle task={task} onToggle={onToggle} />
+                <button
+                  type="button"
+                  onClick={() => onEdit(task.id)}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                >
+                  <span
+                    className={cx(
+                      'size-1.5 shrink-0 rounded-full',
+                      DOT[task.priority],
+                      task.completed && 'opacity-40',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={cx(
+                      'truncate text-[13px]',
+                      task.completed ? 'text-faint line-through' : 'text-ink',
+                    )}
+                  >
+                    {task.title}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <button
+          type="button"
+          onClick={() => onCreate(date)}
+          className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-control bg-accent text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+        >
+          <Icon name="plus" className="size-3.5" strokeWidth={2.25} />
+          Add task
+        </button>
+      </div>
+    </dialog>
+  )
+}
+
 export function CalendarView({
   tasks,
   today,
@@ -68,6 +188,7 @@ export function CalendarView({
   onToggle,
 }: CalendarViewProps) {
   const [month, setMonth] = useState(() => monthOf(today))
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const days = useMemo(() => monthGrid(month), [month])
   const monthTasks = useMemo(
     () =>
@@ -89,7 +210,7 @@ export function CalendarView({
   }, [tasks])
 
   return (
-    <div>
+    <div className="[animation:rise_180ms_ease-out]">
       <section
         aria-label="Task calendar"
         className="overflow-hidden rounded-card border border-line bg-surface shadow-lift"
@@ -160,32 +281,51 @@ export function CalendarView({
                 return (
                   <div
                     key={date}
+                    onClick={() => setSelectedDate(date)}
                     className={cx(
-                      'group flex min-h-24 select-none flex-col p-1.5 transition-colors hover:bg-accent/[0.06] hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:min-h-28',
+                      'group flex h-24 cursor-pointer select-none flex-col overflow-hidden p-1.5 transition-colors hover:bg-accent/[0.06] hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:h-28',
                       inMonth ? 'bg-surface' : 'bg-canvas/60',
+                      selectedDate === date && 'bg-accent/[0.06] ring-1 ring-inset ring-accent/40',
                     )}
                   >
-                    <div className="flex items-center justify-between">
-                      <span
+                    <div className="flex items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setSelectedDate(date)
+                        }}
+                        aria-label={`Open ${formatFullDate(date)}`}
                         className={cx(
-                          'tabular grid size-6 place-items-center rounded-full text-[11px]',
+                          'tabular grid size-6 place-items-center rounded-full text-[11px] transition-colors hover:bg-hover',
                           isToday
                             ? 'bg-accent font-semibold text-accent-ink'
                             : inMonth
-                              ? 'text-muted'
-                              : 'text-faint',
+                              ? 'text-muted hover:text-ink'
+                              : 'text-faint hover:text-muted',
                         )}
                       >
                         {Number(date.slice(8, 10))}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onCreate(date)}
-                        aria-label={`Add task on ${formatDue(date, today)}`}
-                        className="grid size-6 place-items-center rounded-md border border-accent/20 bg-accent/5 text-accent/70 shadow-sm transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
-                      >
-                        <Icon name="plus" className="size-3.5" />
                       </button>
+                      <div className="flex items-center gap-0.5">
+                        {extra > 0 && (
+                          <span className="tabular text-[10px] text-faint">+{extra}</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onCreate(date)
+                          }}
+                          aria-label={`Add task on ${formatDue(date, today)}`}
+                          className={cx(
+                            'grid size-6 place-items-center rounded-md border border-accent/20 bg-accent/5 text-accent/70 shadow-sm transition-all hover:border-accent hover:bg-accent hover:text-accent-ink focus-visible:opacity-100 group-hover:opacity-100 max-sm:hidden',
+                            selectedDate === date ? 'opacity-100' : 'opacity-0',
+                          )}
+                        >
+                          <Icon name="plus" className="size-3.5" />
+                        </button>
+                      </div>
                     </div>
 
                     <span className="sr-only">
@@ -214,7 +354,10 @@ export function CalendarView({
                       {shown.map((task) => (
                         <div
                           key={task.id}
-                          onClick={() => onEdit(task.id)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onEdit(task.id)
+                          }}
                           className={cx(
                             'flex cursor-pointer items-start gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-shadow hover:ring-1 hover:ring-accent/60',
                             EDGE[task.priority],
@@ -244,14 +387,6 @@ export function CalendarView({
                           </button>
                         </div>
                       ))}
-                      {extra > 0 && (
-                        <p
-                          className="px-1 text-[10px] text-faint"
-                          title={`${extra} more in list view`}
-                        >
-                          +{extra} more
-                        </p>
-                      )}
                     </div>
                   </div>
                 )
@@ -317,6 +452,23 @@ export function CalendarView({
       <p className="mt-2 px-1 text-[11px] text-faint">
         Tasks without a due date appear in list view only.
       </p>
+
+      {selectedDate && (
+        <DayPanel
+          date={selectedDate}
+          tasks={byDate.get(selectedDate) ?? []}
+          onClose={() => setSelectedDate(null)}
+          onEdit={(id) => {
+            setSelectedDate(null)
+            onEdit(id)
+          }}
+          onCreate={(dateISO) => {
+            setSelectedDate(null)
+            onCreate(dateISO)
+          }}
+          onToggle={onToggle}
+        />
+      )}
     </div>
   )
 }

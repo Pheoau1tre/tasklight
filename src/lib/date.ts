@@ -93,6 +93,14 @@ export function formatDue(iso: string, today: string = todayISO()): string {
   return sameYear ? label : `${label} ${date.getFullYear()}`
 }
 
+export function formatFullDate(iso: string): string {
+  return new Intl.DateTimeFormat('en', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(parseISODate(iso))
+}
+
 export function formatToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en', {
     weekday: 'long',

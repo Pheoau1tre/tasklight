@@ -4,7 +4,7 @@ import {
   type Task,
   type TaskFields,
 } from '../types'
-import { nextDueDate, todayISO } from './date'
+import { addDays, nextDueDate, todayISO } from './date'
 
 export const MAX_TAGS = 6
 const MAX_TAG_LENGTH = 24
@@ -180,6 +180,70 @@ export function sortTasks(tasks: Task[]): Task[] {
 
     return b.createdAt.localeCompare(a.createdAt)
   })
+}
+
+export type TaskGroupId =
+  | 'overdue'
+  | 'today'
+  | 'tomorrow'
+  | 'upcoming'
+  | 'someday'
+  | 'done'
+
+export interface TaskGroup {
+  id: TaskGroupId
+  label: string
+  tasks: Task[]
+}
+
+const GROUP_LABELS: Record<TaskGroupId, string> = {
+  overdue: 'Overdue',
+  today: 'Today',
+  tomorrow: 'Tomorrow',
+  upcoming: 'Upcoming',
+  someday: 'No date',
+  done: 'Completed',
+}
+
+const GROUP_ORDER: TaskGroupId[] = [
+  'overdue',
+  'today',
+  'tomorrow',
+  'upcoming',
+  'someday',
+  'done',
+]
+
+export function groupTasks(tasks: Task[], today: string = todayISO()): TaskGroup[] {
+  const buckets = new Map<TaskGroupId, Task[]>()
+  const tomorrow = addDays(today, 1)
+
+  for (const task of tasks) {
+    let group: TaskGroupId
+    if (task.completed) {
+      group = 'done'
+    } else if (!task.dueDate) {
+      group = 'someday'
+    } else if (task.dueDate < today) {
+      group = 'overdue'
+    } else if (task.dueDate === today) {
+      group = 'today'
+    } else if (task.dueDate === tomorrow) {
+      group = 'tomorrow'
+    } else {
+      group = 'upcoming'
+    }
+
+    const bucket = buckets.get(group)
+    if (bucket) bucket.push(task)
+    else buckets.set(group, [task])
+  }
+
+  return GROUP_ORDER.filter((id) => buckets.has(id)).map((id) => ({
+    id,
+    label: GROUP_LABELS[id],
+    tasks: buckets.get(id) ?? [],
+  }))
 }
 
 export interface TagCount {

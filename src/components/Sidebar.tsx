@@ -11,6 +11,9 @@ interface SidebarProps {
   onTagChange: (tag: string | null) => void
   openCount: number
   doneCount: number
+  saving: boolean
+  lastSavedAt: number | null
+  onOpenSettings: () => void
 }
 
 const VIEWS: Array<{ value: ViewMode; label: string; icon: 'list' | 'calendar' }> = [
@@ -26,6 +29,9 @@ export function Sidebar({
   onTagChange,
   openCount,
   doneCount,
+  saving,
+  lastSavedAt,
+  onOpenSettings,
 }: SidebarProps) {
   return (
     <aside aria-label="Workspace" className="hidden w-56 shrink-0 lg:block">
@@ -122,9 +128,26 @@ export function Sidebar({
           </dl>
         </section>
 
-        <p className="px-2 text-[11px] leading-relaxed text-faint">
-          Stored in this browser only.
-        </p>
+        <div className="space-y-1 px-1">
+          <p className="flex items-center gap-1.5 px-1 text-[11px] text-faint">
+            <span
+              className={cx(
+                'size-1.5 rounded-full',
+                saving ? 'animate-pulse bg-medium' : 'bg-low',
+              )}
+              aria-hidden="true"
+            />
+            {saving ? 'Saving…' : lastSavedAt ? 'Saved locally' : 'Local only'}
+          </p>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="flex h-8 w-full items-center gap-2 rounded-control px-2 text-xs text-muted transition-colors hover:bg-hover/60 hover:text-ink"
+          >
+            <Icon name="settings" className="size-3.5 text-faint" />
+            Settings
+          </button>
+        </div>
       </div>
     </aside>
   )
