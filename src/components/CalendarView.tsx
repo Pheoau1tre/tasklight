@@ -161,7 +161,7 @@ export function CalendarView({
                   <div
                     key={date}
                     className={cx(
-                      'group flex min-h-24 select-none flex-col p-1.5 transition-colors hover:bg-accent/[0.06] hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:min-h-28',
+                      'group flex min-h-24 select-none flex-col p-1.5 transition-colors hover:bg-hover/70 sm:min-h-28',
                       inMonth ? 'bg-surface' : 'bg-canvas/60',
                     )}
                   >
@@ -216,7 +216,7 @@ export function CalendarView({
                           key={task.id}
                           onClick={() => onEdit(task.id)}
                           className={cx(
-                            'flex cursor-pointer items-start gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-all hover:border-line-strong hover:shadow-lift hover:ring-1 hover:ring-accent/25',
+                            'flex cursor-pointer items-start gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-colors hover:border-line-strong hover:bg-hover',
                             EDGE[task.priority],
                             task.completed && 'opacity-60',
                           )}
@@ -273,7 +273,7 @@ export function CalendarView({
                   key={task.id}
                   onClick={() => onEdit(task.id)}
                   className={cx(
-                    'flex cursor-pointer items-center gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-all hover:border-line-strong hover:ring-1 hover:ring-accent/25',
+                    'flex cursor-pointer items-center gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-colors hover:border-line-strong hover:bg-hover',
                     EDGE[task.priority],
                     task.completed && 'opacity-60',
                   )}
