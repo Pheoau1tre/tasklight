@@ -10,6 +10,7 @@ import {
 } from '../lib/date'
 import type { Task } from '../types'
 import { Icon } from './Icon'
+import { TaskLogo } from './TaskIcon'
 
 interface CalendarViewProps {
   tasks: Task[]
@@ -179,7 +180,7 @@ export function CalendarView({
                         type="button"
                         onClick={() => onCreate(date)}
                         aria-label={`Add task on ${formatDue(date, today)}`}
-                        className="grid size-6 place-items-center rounded-md text-faint opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 max-sm:opacity-100"
+                        className="grid size-6 place-items-center rounded-md border border-accent/20 bg-accent/5 text-accent/70 shadow-sm transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
                       >
                         <Icon name="plus" className="size-3.5" />
                       </button>
@@ -222,14 +223,24 @@ export function CalendarView({
                             type="button"
                             onClick={() => onEdit(task.id)}
                             title={task.title}
-                            className={cx(
-                              'line-clamp-2 min-w-0 flex-1 py-0.5 text-left text-[11px] font-medium leading-tight transition-colors hover:text-accent-strong',
-                              task.completed
-                                ? 'text-faint line-through'
-                                : 'text-ink/90',
-                            )}
+                            className="flex min-w-0 flex-1 items-start gap-1 py-0.5 text-left transition-colors hover:text-accent-strong"
                           >
-                            {task.title}
+                            {task.icon && (
+                              <TaskLogo
+                                id={task.icon}
+                                className="mt-px size-3.5 shrink-0 text-accent"
+                              />
+                            )}
+                            <span
+                              className={cx(
+                                'line-clamp-2 text-[11px] font-medium leading-tight',
+                                task.completed
+                                  ? 'text-faint line-through'
+                                  : 'text-ink/90',
+                              )}
+                            >
+                              {task.title}
+                            </span>
                           </button>
                         </div>
                       ))}
@@ -283,6 +294,9 @@ export function CalendarView({
                       )}
                       aria-hidden="true"
                     />
+                    {task.icon && (
+                      <TaskLogo id={task.icon} className="size-3.5 shrink-0 text-accent" />
+                    )}
                     <span
                       className={cx(
                         'truncate',

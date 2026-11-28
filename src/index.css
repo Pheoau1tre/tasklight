@@ -10,9 +10,9 @@
   --color-ink: #ececef;
   --color-muted: #9a9daa;
   --color-faint: #747786;
-  --color-accent: #e8a15c;
-  --color-accent-strong: #f5b878;
-  --color-accent-ink: #171008;
+  --color-accent: #6ea8fe;
+  --color-accent-strong: #9cc4ff;
+  --color-accent-ink: #0a1226;
   --color-high: #e2685f;
   --color-medium: #e0b25c;
   --color-low: #86a596;
@@ -51,7 +51,7 @@
     background:
       radial-gradient(
         70rem 32rem at 50% -12rem,
-        rgb(232 161 92 / 0.07),
+        rgb(110 168 254 / 0.08),
         transparent 70%
       ),
       var(--color-canvas);
@@ -62,7 +62,7 @@
   }
 
   ::selection {
-    background: rgb(232 161 92 / 0.28);
+    background: rgb(110 168 254 / 0.3);
     color: var(--color-ink);
   }
 

@@ -1,8 +1,11 @@
 import { useState, type FormEvent, type RefObject } from 'react'
+import { cx } from '../lib/cx'
 import { normalizeTags } from '../lib/tasks'
 import type { Priority, Recurrence, TaskFields } from '../types'
+import { BioField } from './BioField'
 import { Icon } from './Icon'
 import { PriorityPicker } from './PriorityPicker'
+import { TaskIconPicker } from './TaskIconPicker'
 
 interface ComposerProps {
   onAdd: (fields: TaskFields) => void
@@ -22,6 +25,9 @@ export function Composer({ onAdd, titleRef }: ComposerProps) {
   const [dueDate, setDueDate] = useState('')
   const [recurrence, setRecurrence] = useState<Recurrence>('none')
   const [tags, setTags] = useState('')
+  const [bio, setBio] = useState('')
+  const [icon, setIcon] = useState<string | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   const canSubmit = title.trim().length > 0
 
@@ -34,9 +40,14 @@ export function Composer({ onAdd, titleRef }: ComposerProps) {
       dueDate: dueDate || null,
       tags: normalizeTags(tags),
       recurrence: dueDate ? recurrence : 'none',
+      bio,
+      icon,
     })
     setTitle('')
     setTags('')
+    setBio('')
+    setIcon(null)
+    setDetailsOpen(false)
     titleRef.current?.focus()
   }
 
@@ -127,7 +138,29 @@ export function Composer({ onAdd, titleRef }: ComposerProps) {
             className="h-full w-full min-w-0 bg-transparent text-xs text-muted outline-none placeholder:text-faint"
           />
         </div>
+
+        <button
+          type="button"
+          aria-expanded={detailsOpen}
+          onClick={() => setDetailsOpen((open) => !open)}
+          className={cx(
+            'flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs transition-colors',
+            detailsOpen
+              ? 'border-accent/40 bg-accent/10 text-accent'
+              : 'border-line bg-canvas/60 text-muted hover:border-line-strong hover:text-ink',
+          )}
+        >
+          <Icon name="spark" className="size-3.5" />
+          Bio &amp; icon
+        </button>
       </div>
+
+      {detailsOpen && (
+        <div className="space-y-3 border-t border-line/70 px-3 py-3">
+          <BioField value={bio} onChange={setBio} />
+          <TaskIconPicker value={icon} onChange={setIcon} />
+        </div>
+      )}
     </form>
   )
 }

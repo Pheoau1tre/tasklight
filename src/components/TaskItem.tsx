@@ -2,6 +2,7 @@ import { formatDue, isOverdue } from '../lib/date'
 import { cx } from '../lib/cx'
 import { PRIORITY_LABEL, RECURRENCE_LABEL, type Task } from '../types'
 import { Icon } from './Icon'
+import { TaskLogo } from './TaskIcon'
 
 interface TaskItemProps {
   task: Task
@@ -58,6 +59,15 @@ export function TaskItem({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
+          {task.icon && (
+            <TaskLogo
+              id={task.icon}
+              className={cx(
+                'mt-0.5 size-4 shrink-0',
+                task.completed ? 'text-faint' : 'text-accent',
+              )}
+            />
+          )}
           <button
             type="button"
             onClick={() => onEdit(task.id)}
@@ -88,6 +98,17 @@ export function TaskItem({
             </button>
           </div>
         </div>
+
+        {task.bio && (
+          <p
+            className={cx(
+              'mt-0.5 line-clamp-1 text-xs text-faint',
+              task.completed && 'opacity-60',
+            )}
+          >
+            {task.bio.replace(/^\s*[-•]\s+/gm, '').replace(/\n+/g, ' · ')}
+          </p>
+        )}
 
         <div
           className={cx(

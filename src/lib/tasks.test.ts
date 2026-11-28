@@ -18,6 +18,8 @@ const base: TaskFields = {
   dueDate: null,
   tags: [],
   recurrence: 'none',
+  bio: '',
+  icon: null,
 }
 
 function task(overrides: Partial<Task> = {}): Task {
@@ -43,6 +45,16 @@ describe('createTask', () => {
 
   it('normalizes whitespace in the title', () => {
     expect(createTask({ ...base, title: '  two   words ' }).title).toBe('two words')
+  })
+
+  it('keeps bio bullets while trimming outer space', () => {
+    const created = createTask({
+      ...base,
+      bio: '  Goal:\r\n- first\r\n- second  ',
+      icon: 'rocket',
+    })
+    expect(created.bio).toBe('Goal:\n- first\n- second')
+    expect(created.icon).toBe('rocket')
   })
 })
 
@@ -133,12 +145,16 @@ describe('isTask', () => {
     expect(isTask({ ...task(), priority: 'urgent' })).toBe(false)
     expect(isTask({ ...task(), dueDate: '28-11-2026' })).toBe(false)
     expect(isTask({ ...task(), comments: 'nope' })).toBe(false)
+    expect(isTask({ ...task(), bio: 42 })).toBe(false)
+    expect(isTask({ ...task(), icon: 42 })).toBe(false)
     expect(isTask(null)).toBe(false)
   })
 
-  it('accepts legacy records without comments', () => {
+  it('accepts legacy records without bio, icon, or comments', () => {
     const legacy: Record<string, unknown> = { ...task() }
     delete legacy.comments
+    delete legacy.bio
+    delete legacy.icon
     expect(isTask(legacy)).toBe(true)
   })
 })

@@ -72,9 +72,12 @@ export async function loadTasks(): Promise<Task[]> {
   const transaction = db.transaction(STORE, 'readonly')
   const rows = await requestResult(transaction.objectStore(STORE).getAll())
   await transactionDone(transaction)
-  return rows
-    .filter(isTask)
-    .map((task) => ({ ...task, comments: task.comments ?? [] }))
+  return rows.filter(isTask).map((task) => ({
+    ...task,
+    bio: task.bio ?? '',
+    icon: task.icon ?? null,
+    comments: task.comments ?? [],
+  }))
 }
 
 export async function saveTask(task: Task): Promise<void> {

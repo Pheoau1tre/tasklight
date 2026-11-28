@@ -21,6 +21,10 @@ export interface Task {
   dueDate: string | null
   tags: string[]
   recurrence: Recurrence
+  /** Plain-text notes; lines starting with `- ` render as bullets. */
+  bio: string
+  /** Key from the bundled task icon presets. */
+  icon: string | null
   comments: TaskComment[]
   createdAt: string
   updatedAt: string
@@ -34,6 +38,8 @@ export interface TaskFields {
   dueDate: string | null
   tags: string[]
   recurrence: Recurrence
+  bio: string
+  icon: string | null
 }
 
 export const PRIORITY_ORDER: Record<Priority, number> = {

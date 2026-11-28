@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { normalizeTags } from '../lib/tasks'
 import type { Priority, Recurrence, Task, TaskFields } from '../types'
+import { BioField } from './BioField'
 import { Icon } from './Icon'
 import { PriorityPicker } from './PriorityPicker'
+import { TaskIconPicker } from './TaskIconPicker'
 
 interface TaskFormDialogProps {
   mode: 'create' | 'edit'
@@ -47,6 +49,8 @@ export function TaskFormDialog({
   const [dueDate, setDueDate] = useState(task?.dueDate ?? initialDueDate ?? '')
   const [recurrence, setRecurrence] = useState<Recurrence>(task?.recurrence ?? 'none')
   const [tags, setTags] = useState(task?.tags.join(', ') ?? '')
+  const [bio, setBio] = useState(task?.bio ?? '')
+  const [icon, setIcon] = useState<string | null>(task?.icon ?? null)
   const [commentDraft, setCommentDraft] = useState('')
   const creating = mode === 'create'
   const comments = task?.comments ?? []
@@ -80,6 +84,8 @@ export function TaskFormDialog({
       dueDate: dueDate || null,
       tags: normalizeTags(tags),
       recurrence: dueDate ? recurrence : 'none',
+      bio,
+      icon,
     })
     close()
   }
@@ -128,6 +134,8 @@ export function TaskFormDialog({
               className="h-10 w-full rounded-control border border-line bg-canvas px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent/60"
             />
           </div>
+
+          <TaskIconPicker value={icon} onChange={setIcon} />
 
           <div>
             <span className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-faint">
@@ -204,6 +212,8 @@ export function TaskFormDialog({
               />
             </div>
           </div>
+
+          <BioField value={bio} onChange={setBio} />
         </div>
 
         {!creating && task && (
