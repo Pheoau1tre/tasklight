@@ -27,6 +27,7 @@ export function TaskItem({
   onTagClick,
 }: TaskItemProps) {
   const overdue = !task.completed && task.dueDate !== null && isOverdue(task.dueDate, today)
+  const dueToday = !task.completed && task.dueDate === today
 
   return (
     <li className="group flex gap-3 px-4 py-3.5 transition-colors hover:bg-hover/50 [animation:rise_200ms_ease-out]">
@@ -101,7 +102,11 @@ export function TaskItem({
 
           {task.dueDate && (
             <span
-              className={cx('tabular inline-flex items-center gap-1.5', overdue && 'text-danger')}
+              className={cx(
+                'tabular inline-flex items-center gap-1.5',
+                overdue && 'text-danger',
+                dueToday && 'text-accent',
+              )}
               title={`Due ${formatDue(task.dueDate, today)}`}
             >
               <Icon name="calendar" className="size-3.5" />

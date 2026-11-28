@@ -317,7 +317,7 @@ export default function App() {
                 name={filtersActive ? 'search' : 'spark'}
                 className="mx-auto size-6 text-accent"
               />
-              <h2 className="mt-3 text-sm font-medium text-ink">
+              <h2 className="mt-3 text-balance text-sm font-medium text-ink">
                 {filtersActive ? 'Nothing matches.' : 'A clear slate.'}
               </h2>
               <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">
