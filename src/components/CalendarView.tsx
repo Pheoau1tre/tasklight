@@ -216,7 +216,7 @@ export function CalendarView({
                           key={task.id}
                           onClick={() => onEdit(task.id)}
                           className={cx(
-                            'flex cursor-pointer items-start gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-colors hover:border-line-strong hover:bg-hover',
+                            'flex cursor-pointer items-start gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-shadow hover:ring-1 hover:ring-accent/60',
                             EDGE[task.priority],
                             task.completed && 'opacity-60',
                           )}
@@ -273,7 +273,7 @@ export function CalendarView({
                   key={task.id}
                   onClick={() => onEdit(task.id)}
                   className={cx(
-                    'flex cursor-pointer items-center gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-colors hover:border-line-strong hover:bg-hover',
+                    'flex cursor-pointer items-center gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-shadow hover:ring-1 hover:ring-accent/60',
                     EDGE[task.priority],
                     task.completed && 'opacity-60',
                   )}
