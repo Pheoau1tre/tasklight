@@ -10,6 +10,19 @@ interface TaskFormDialogProps {
   initialDueDate?: string | null
   onClose: () => void
   onSubmit: (fields: TaskFields) => void
+  onAddComment?: (body: string) => void
+}
+
+const COMMENT_TIME = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+function formatCommentTime(iso: string): string {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? '' : COMMENT_TIME.format(date)
 }
 
 const RECURRENCE_OPTIONS: Array<{ value: Recurrence; label: string }> = [
@@ -25,6 +38,7 @@ export function TaskFormDialog({
   initialDueDate,
   onClose,
   onSubmit,
+  onAddComment,
 }: TaskFormDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const fieldId = useId()
@@ -33,7 +47,16 @@ export function TaskFormDialog({
   const [dueDate, setDueDate] = useState(task?.dueDate ?? initialDueDate ?? '')
   const [recurrence, setRecurrence] = useState<Recurrence>(task?.recurrence ?? 'none')
   const [tags, setTags] = useState(task?.tags.join(', ') ?? '')
+  const [commentDraft, setCommentDraft] = useState('')
   const creating = mode === 'create'
+  const comments = task?.comments ?? []
+
+  function handleAddComment() {
+    const body = commentDraft.trim()
+    if (!body || !onAddComment) return
+    onAddComment(body)
+    setCommentDraft('')
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -182,6 +205,61 @@ export function TaskFormDialog({
             </div>
           </div>
         </div>
+
+        {!creating && task && (
+          <div className="border-t border-line px-5 py-4">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-faint">
+              Comments
+              {comments.length > 0 && (
+                <span className="ml-1.5 text-[10px] text-muted">{comments.length}</span>
+              )}
+            </h3>
+
+            {comments.length === 0 ? (
+              <p className="mt-1.5 text-xs text-faint">
+                No comments yet. Notes stay attached to this task.
+              </p>
+            ) : (
+              <ul className="mt-2 max-h-52 space-y-2 overflow-y-auto pr-1">
+                {comments.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="rounded-control border border-line bg-canvas/50 px-2.5 py-2"
+                  >
+                    <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink">
+                      {entry.body}
+                    </p>
+                    <p className="mt-1 text-[10px] text-faint">
+                      {formatCommentTime(entry.createdAt)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {onAddComment && (
+              <div className="mt-3 flex items-end gap-2">
+                <textarea
+                  value={commentDraft}
+                  onChange={(event) => setCommentDraft(event.target.value)}
+                  rows={2}
+                  maxLength={2000}
+                  placeholder="Add a comment…"
+                  aria-label="New comment"
+                  className="min-h-16 w-full flex-1 resize-y rounded-control border border-line bg-canvas px-2.5 py-2 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-accent/60"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddComment}
+                  disabled={!commentDraft.trim()}
+                  className="h-8 shrink-0 rounded-control bg-accent px-3 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-faint"
+                >
+                  Post
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
           <button

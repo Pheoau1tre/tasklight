@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDue } from '../lib/date'
 import { deleteTask as deleteStoredTask, deleteTasks, loadTasks, saveTask } from '../lib/db'
-import { createTask, sortTasks, toggleTask, updateTask } from '../lib/tasks'
+import { appendComment, createTask, sortTasks, toggleTask, updateTask } from '../lib/tasks'
 import { RECURRENCE_LABEL, type Task, type TaskFields } from '../types'
 
 export type LoadPhase = 'loading' | 'ready' | 'error'
@@ -103,6 +103,18 @@ export function useTasks() {
     [commit, persist],
   )
 
+  const comment = useCallback(
+    (id: string, body: string) => {
+      const current = tasksRef.current.find((task) => task.id === id)
+      if (!current) return
+      const updated = appendComment(current, body)
+      if (!updated) return
+      commit(sortTasks(tasksRef.current.map((task) => (task.id === id ? updated : task))))
+      void persist(() => saveTask(updated))
+    },
+    [commit, persist],
+  )
+
   const toggle = useCallback(
     (id: string) => {
       const current = tasksRef.current.find((task) => task.id === id)
@@ -167,6 +179,7 @@ export function useTasks() {
     retry: reload,
     addTask,
     editTask,
+    comment,
     toggle,
     removeTask,
     clearCompleted,

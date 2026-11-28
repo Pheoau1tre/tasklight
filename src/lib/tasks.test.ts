@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Task, TaskFields } from '../types'
 import {
+  appendComment,
   collectTagCounts,
   createTask,
   filterTasks,
@@ -106,6 +107,19 @@ describe('collectTagCounts', () => {
   })
 })
 
+describe('appendComment', () => {
+  it('appends a trimmed comment with a timestamp', () => {
+    const updated = appendComment(task(), '  Looks good  ', new Date('2026-11-28T12:00:00Z'))
+    expect(updated?.comments).toHaveLength(1)
+    expect(updated?.comments[0]?.body).toBe('Looks good')
+    expect(updated?.comments[0]?.createdAt).toBe('2026-11-28T12:00:00.000Z')
+  })
+
+  it('rejects blank comments', () => {
+    expect(appendComment(task(), '   ')).toBeNull()
+  })
+})
+
 describe('updateTask', () => {
   it('keeps the original title when the edit is blank', () => {
     const original = task({ title: 'Keep me' })
@@ -118,6 +132,13 @@ describe('isTask', () => {
     expect(isTask(task())).toBe(true)
     expect(isTask({ ...task(), priority: 'urgent' })).toBe(false)
     expect(isTask({ ...task(), dueDate: '28-11-2026' })).toBe(false)
+    expect(isTask({ ...task(), comments: 'nope' })).toBe(false)
     expect(isTask(null)).toBe(false)
+  })
+
+  it('accepts legacy records without comments', () => {
+    const legacy: Record<string, unknown> = { ...task() }
+    delete legacy.comments
+    expect(isTask(legacy)).toBe(true)
   })
 })

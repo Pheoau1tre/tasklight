@@ -63,6 +63,7 @@ export function createTask(fields: TaskFields, now: Date = new Date()): Task {
     dueDate: clean.dueDate,
     tags: clean.tags,
     recurrence: clean.recurrence,
+    comments: [],
     createdAt: timestamp,
     updatedAt: timestamp,
     completedAt: null,
@@ -83,6 +84,20 @@ export function updateTask(
     tags: clean.tags,
     recurrence: clean.recurrence,
     updatedAt: now.toISOString(),
+  }
+}
+
+export function appendComment(task: Task, body: string, now: Date = new Date()): Task | null {
+  const text = body.trim()
+  if (!text) return null
+  const timestamp = now.toISOString()
+  return {
+    ...task,
+    comments: [
+      ...(task.comments ?? []),
+      { id: newId(), body: text.slice(0, 2000), createdAt: timestamp },
+    ],
+    updatedAt: timestamp,
   }
 }
 
@@ -188,6 +203,16 @@ export function countCompleted(tasks: Task[]): number {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+function isComment(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  const comment = value as Record<string, unknown>
+  return (
+    typeof comment.id === 'string' &&
+    typeof comment.body === 'string' &&
+    typeof comment.createdAt === 'string'
+  )
+}
+
 /** Guards against stale or hand-edited IndexedDB records. */
 export function isTask(value: unknown): value is Task {
   if (!value || typeof value !== 'object') return false
@@ -204,6 +229,8 @@ export function isTask(value: unknown): value is Task {
       (typeof task.dueDate === 'string' && ISO_DATE.test(task.dueDate))) &&
     Array.isArray(task.tags) &&
     task.tags.every((tag) => typeof tag === 'string') &&
+    (task.comments === undefined ||
+      (Array.isArray(task.comments) && task.comments.every(isComment))) &&
     typeof task.createdAt === 'string' &&
     typeof task.updatedAt === 'string' &&
     (task.completedAt === null || typeof task.completedAt === 'string')

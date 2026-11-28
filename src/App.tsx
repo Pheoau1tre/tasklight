@@ -41,6 +41,7 @@ export default function App() {
     retry,
     addTask,
     editTask,
+    comment,
     toggle,
     removeTask,
     clearCompleted,
@@ -469,6 +470,7 @@ export default function App() {
               today={today}
               onEdit={(id) => setDialog({ mode: 'edit', id })}
               onCreate={(dateISO) => setDialog({ mode: 'create', dueDate: dateISO })}
+              onToggle={toggle}
             />
           )}
 
@@ -515,6 +517,7 @@ export default function App() {
           task={editingTask}
           onClose={() => setDialog(null)}
           onSubmit={handleDialogSubmit}
+          onAddComment={(body) => comment(editingTask.id, body)}
         />
       )}
 

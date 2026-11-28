@@ -16,6 +16,7 @@ interface CalendarViewProps {
   today: string
   onEdit: (id: string) => void
   onCreate: (dateISO: string) => void
+  onToggle: (id: string) => void
 }
 
 const DOT: Record<Task['priority'], string> = {
@@ -24,7 +25,45 @@ const DOT: Record<Task['priority'], string> = {
   high: 'bg-high',
 }
 
-export function CalendarView({ tasks, today, onEdit, onCreate }: CalendarViewProps) {
+const EDGE: Record<Task['priority'], string> = {
+  low: 'border-l-low/70',
+  medium: 'border-l-medium/70',
+  high: 'border-l-high/70',
+}
+
+function DoneToggle({ task, onToggle }: { task: Task; onToggle: (id: string) => void }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={task.completed}
+      aria-label={
+        task.completed ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`
+      }
+      onClick={() => onToggle(task.id)}
+      className={cx(
+        'grid size-6 shrink-0 place-items-center rounded-md border transition-all duration-150 active:scale-90',
+        task.completed
+          ? 'border-accent bg-accent text-accent-ink'
+          : 'border-line-strong text-transparent hover:border-accent/70 hover:bg-accent/10',
+      )}
+    >
+      <Icon
+        name="check"
+        strokeWidth={3}
+        className={cx('size-3.5', task.completed ? 'opacity-100' : 'opacity-0')}
+      />
+    </button>
+  )
+}
+
+export function CalendarView({
+  tasks,
+  today,
+  onEdit,
+  onCreate,
+  onToggle,
+}: CalendarViewProps) {
   const [month, setMonth] = useState(() => monthOf(today))
   const days = useMemo(() => monthGrid(month), [month])
   const monthTasks = useMemo(
@@ -168,32 +207,37 @@ export function CalendarView({ tasks, today, onEdit, onCreate }: CalendarViewPro
                       )}
                     </div>
 
-                    <div className="mt-1 hidden space-y-0.5 sm:block">
+                    <div className="mt-1 hidden space-y-1 sm:block">
                       {shown.map((task) => (
-                        <button
+                        <div
                           key={task.id}
-                          type="button"
-                          onClick={() => onEdit(task.id)}
-                          title={task.title}
                           className={cx(
-                            'flex h-6 w-full items-center gap-1 rounded px-1 text-left text-[11px] leading-none transition-colors hover:bg-hover',
-                            task.completed
-                              ? 'text-faint line-through'
-                              : 'text-muted hover:text-ink',
+                            'flex items-start gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm transition-all hover:-translate-y-px hover:border-line-strong hover:shadow-lift',
+                            EDGE[task.priority],
+                            task.completed && 'opacity-60',
                           )}
                         >
-                          <span
+                          <DoneToggle task={task} onToggle={onToggle} />
+                          <button
+                            type="button"
+                            onClick={() => onEdit(task.id)}
+                            title={task.title}
                             className={cx(
-                              'size-1.5 shrink-0 rounded-full',
-                              DOT[task.priority],
+                              'line-clamp-2 min-w-0 flex-1 py-0.5 text-left text-[11px] font-medium leading-tight transition-colors hover:text-accent-strong',
+                              task.completed
+                                ? 'text-faint line-through'
+                                : 'text-ink/90',
                             )}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{task.title}</span>
-                        </button>
+                          >
+                            {task.title}
+                          </button>
+                        </div>
                       ))}
                       {extra > 0 && (
-                        <p className="px-1 text-[10px] text-faint" title={`${extra} more in list view`}>
+                        <p
+                          className="px-1 text-[10px] text-faint"
+                          title={`${extra} more in list view`}
+                        >
                           +{extra} more
                         </p>
                       )}
@@ -212,13 +256,21 @@ export function CalendarView({ tasks, today, onEdit, onCreate }: CalendarViewPro
           {monthTasks.length === 0 ? (
             <p className="px-1 py-2 text-xs text-faint">Nothing scheduled.</p>
           ) : (
-            <ul className="space-y-0.5">
+            <ul className="space-y-1">
               {monthTasks.map((task) => (
-                <li key={task.id}>
+                <li
+                  key={task.id}
+                  className={cx(
+                    'flex items-center gap-1 rounded-md border border-l-2 border-line bg-raised p-1 shadow-sm',
+                    EDGE[task.priority],
+                    task.completed && 'opacity-60',
+                  )}
+                >
+                  <DoneToggle task={task} onToggle={onToggle} />
                   <button
                     type="button"
                     onClick={() => onEdit(task.id)}
-                    className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors hover:bg-hover"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-xs transition-colors hover:bg-hover"
                   >
                     <span className="tabular w-16 shrink-0 text-[10.5px] text-faint">
                       {task.dueDate ? formatDue(task.dueDate, today) : ''}
@@ -234,7 +286,7 @@ export function CalendarView({ tasks, today, onEdit, onCreate }: CalendarViewPro
                     <span
                       className={cx(
                         'truncate',
-                        task.completed ? 'text-faint line-through' : 'text-muted',
+                        task.completed ? 'text-faint line-through' : 'text-ink/90',
                       )}
                     >
                       {task.title}

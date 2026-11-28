@@ -10,6 +10,8 @@ instantly.
 - Priorities (low / medium / high), due dates, and tags
 - List and month-calendar views with a sidebar for views, tags, and counts
 - Add a task from a day's `+` button (date prefilled) and edit it in place
+- Calendar tasks are priority-edged cards with an inline done toggle
+- Per-task comments, available when a task is opened for editing
 - Priority-first ordering: high, then medium, then low; due date breaks ties
 - Repeating tasks (daily / weekly / monthly): completing one rolls it to its
   next due date instead of duplicating it

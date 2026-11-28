@@ -6,6 +6,12 @@ export type StatusFilter = 'all' | 'active' | 'done'
 
 export type ViewMode = 'list' | 'calendar'
 
+export interface TaskComment {
+  id: string
+  body: string
+  createdAt: string
+}
+
 export interface Task {
   id: string
   title: string
@@ -15,6 +21,7 @@ export interface Task {
   dueDate: string | null
   tags: string[]
   recurrence: Recurrence
+  comments: TaskComment[]
   createdAt: string
   updatedAt: string
   completedAt: string | null
