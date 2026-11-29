@@ -275,15 +275,13 @@ export function CalendarView({
                 const inMonth = date.startsWith(month)
                 const isToday = date === today
                 const dayTasks = byDate.get(date) ?? []
-                const shown = dayTasks.slice(0, 2)
-                const extra = dayTasks.length - shown.length
 
                 return (
                   <div
                     key={date}
                     onClick={() => setSelectedDate(date)}
                     className={cx(
-                      'group flex h-24 cursor-pointer select-none flex-col overflow-hidden p-1.5 transition-colors hover:bg-accent/[0.06] hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:h-28',
+                      'group flex min-h-24 cursor-pointer select-none flex-col p-1.5 transition-colors hover:bg-accent/[0.06] hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:min-h-28',
                       inMonth ? 'bg-surface' : 'bg-canvas/60',
                       selectedDate === date && 'bg-accent/[0.06] ring-1 ring-inset ring-accent/40',
                     )}
@@ -308,9 +306,6 @@ export function CalendarView({
                         {Number(date.slice(8, 10))}
                       </button>
                       <div className="flex items-center gap-0.5">
-                        {extra > 0 && (
-                          <span className="tabular text-[10px] text-faint">+{extra}</span>
-                        )}
                         <button
                           type="button"
                           onClick={(event) => {
@@ -333,7 +328,7 @@ export function CalendarView({
                     </span>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:hidden" aria-hidden="true">
-                      {dayTasks.slice(0, 7).map((task) => (
+                      {dayTasks.map((task) => (
                         <span
                           key={task.id}
                           className={cx(
@@ -343,15 +338,10 @@ export function CalendarView({
                           )}
                         />
                       ))}
-                      {dayTasks.length > 7 && (
-                        <span className="text-[9px] leading-none text-faint">
-                          +{dayTasks.length - 7}
-                        </span>
-                      )}
                     </div>
 
                     <div className="mt-1 hidden space-y-1 sm:block">
-                      {shown.map((task) => (
+                      {dayTasks.map((task) => (
                         <div
                           key={task.id}
                           onClick={(event) => {

@@ -10,7 +10,7 @@ instantly.
 - Priorities (low / medium / high), due dates, and tags
 - Date groups in list view: Overdue, Today, Tomorrow, Upcoming, No date, Completed
 - Priority-first ordering inside each group
-- Month calendar with fixed rows, a per-day panel, and hover-only quick add
+- Month calendar that expands rows to fit every task, with a per-day panel and hover-only quick add
 - Task sheet with autosave, inline metadata, bio notes, and a Comments tab
 - Repeating tasks (daily / weekly / monthly): completing one rolls it to its
   next due date instead of duplicating it
