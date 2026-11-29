@@ -238,17 +238,25 @@ export default function App() {
 
         <main id="main" className="min-w-0 flex-1">
           <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <BrandMark className="size-8 shadow-lift" />
-                <h1 className="text-[22px] font-bold tracking-tight text-ink">
-                  tasklight
-                </h1>
+            <div className="flex items-start gap-3">
+              <BrandMark className="size-10 shrink-0 shadow-lift" />
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-[24px] font-extrabold leading-none tracking-[-0.02em] text-ink">
+                    tasklight
+                  </h1>
+                  <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-accent">
+                    Local-first
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[12px] text-muted">
+                  Plan calmly. Nothing leaves this browser.
+                </p>
               </div>
-              <p className="mt-1.5 text-[13px] text-muted">{formatToday()}</p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-3">
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 md:w-auto md:justify-end">
+              <p className="hidden text-[12px] text-muted md:block">{formatToday()}</p>
               <p className="text-[13px] text-muted lg:hidden">
                 <span className="tabular font-medium text-ink">{openCount}</span> open
                 <span className="px-1.5 text-line-strong">·</span>
