@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { TagCount } from '../lib/tasks'
 import { cx } from '../lib/cx'
 import type { ViewMode } from '../types'
@@ -21,6 +22,8 @@ const VIEWS: Array<{ value: ViewMode; label: string; icon: 'list' | 'calendar' }
   { value: 'calendar', label: 'Calendar', icon: 'calendar' },
 ]
 
+const TAG_LIMIT = 5
+
 export function Sidebar({
   view,
   onViewChange,
@@ -33,6 +36,17 @@ export function Sidebar({
   lastSavedAt,
   onOpenSettings,
 }: SidebarProps) {
+  const [showAllTags, setShowAllTags] = useState(false)
+  const activeEntry = activeTag
+    ? tagCounts.find((item) => item.tag.toLowerCase() === activeTag.toLowerCase())
+    : undefined
+  const cappedTags = tagCounts.slice(0, TAG_LIMIT)
+  const visibleTags = showAllTags
+    ? tagCounts
+    : activeEntry && !cappedTags.some((item) => item.tag === activeEntry.tag)
+      ? [...cappedTags, activeEntry]
+      : cappedTags
+
   return (
     <aside aria-label="Workspace" className="hidden w-56 shrink-0 lg:block">
       <div className="sticky top-8 space-y-7">
@@ -85,7 +99,7 @@ export function Sidebar({
             <p className="mt-2 px-2 text-xs text-faint">No tags yet.</p>
           ) : (
             <div className="mt-2 space-y-0.5">
-              {tagCounts.map(({ tag, count }) => {
+              {visibleTags.map(({ tag, count }) => {
                 const active = activeTag?.toLowerCase() === tag.toLowerCase()
                 return (
                   <button
@@ -105,6 +119,15 @@ export function Sidebar({
                   </button>
                 )
               })}
+              {tagCounts.length > TAG_LIMIT && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllTags((open) => !open)}
+                  className="flex h-7 w-full items-center rounded-control px-2 text-[11px] text-faint transition-colors hover:bg-hover/60 hover:text-ink"
+                >
+                  {showAllTags ? 'Show less' : `Show all (${tagCounts.length})`}
+                </button>
+              )}
             </div>
           )}
         </section>

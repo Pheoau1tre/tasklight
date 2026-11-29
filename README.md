@@ -12,6 +12,8 @@ instantly.
 - Priority-first ordering inside each group
 - Month calendar that expands rows to fit every task, with a per-day panel and hover-only quick add
 - Task sheet with autosave, inline metadata, bio notes, and a Comments tab
+- Delete from the task sheet with an in-place warning
+- Tag lists show five or six entries with a Show all control
 - Repeating tasks (daily / weekly / monthly): completing one rolls it to its
   next due date instead of duplicating it
 - Search, status filters, tag filters, and a command palette

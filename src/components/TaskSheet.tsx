@@ -22,6 +22,7 @@ interface TaskSheetProps {
   onCreate?: (fields: TaskFields) => void
   onAutosave?: (fields: TaskFields) => void
   onAddComment?: (body: string) => void
+  onDelete?: (id: string) => void
 }
 
 const COMMENT_TIME = new Intl.DateTimeFormat('en', {
@@ -53,6 +54,7 @@ export function TaskSheet({
   onCreate,
   onAutosave,
   onAddComment,
+  onDelete,
 }: TaskSheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const fieldId = useId()
@@ -68,6 +70,7 @@ export function TaskSheet({
   const [tagsText, setTagsText] = useState(task?.tags.join(', ') ?? '')
   const [commentDraft, setCommentDraft] = useState('')
   const [tab, setTab] = useState<Tab>('details')
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const dirty = useRef(false)
   const comments = task?.comments ?? []
 
@@ -103,6 +106,17 @@ export function TaskSheet({
   function close() {
     flush()
     dialogRef.current?.close()
+  }
+
+  function closeWithoutSave() {
+    dirty.current = false
+    dialogRef.current?.close()
+  }
+
+  function handleDelete() {
+    if (!task || !onDelete) return
+    onDelete(task.id)
+    closeWithoutSave()
   }
 
   function handleBackdropClick(event: MouseEvent<HTMLDialogElement>) {
@@ -378,9 +392,9 @@ export function TaskSheet({
           </div>
         )}
 
-        <div className="mt-auto flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
+        <div className="mt-auto border-t border-line px-5 py-3.5">
           {creating ? (
-            <>
+            <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={close}
@@ -395,15 +409,53 @@ export function TaskSheet({
               >
                 Add task
               </button>
-            </>
+            </div>
+          ) : confirmDelete ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="max-w-60 text-xs leading-relaxed text-muted">
+                Delete this task? It can be undone from the toast.
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="h-9 rounded-control px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+                >
+                  Keep task
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  className="h-9 rounded-control bg-danger px-3 text-sm font-semibold text-canvas transition-opacity hover:opacity-90"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
           ) : (
-            <button
-              type="button"
-              onClick={close}
-              className="h-9 rounded-control bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+            <div
+              className={cx(
+                'flex items-center gap-2',
+                onDelete ? 'justify-between' : 'justify-end',
+              )}
             >
-              Done
-            </button>
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="h-9 rounded-control px-3 text-sm text-danger transition-colors hover:bg-danger/10"
+                >
+                  Delete
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={close}
+                className="h-9 rounded-control bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+              >
+                Done
+              </button>
+            </div>
           )}
         </div>
       </form>

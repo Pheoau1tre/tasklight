@@ -26,6 +26,8 @@ const VIEW_OPTIONS: Array<{ value: ViewMode; label: string; icon: 'list' | 'cale
   { value: 'calendar', label: 'Calendar', icon: 'calendar' },
 ]
 
+const MOBILE_TAG_LIMIT = 6
+
 type DialogState =
   | { mode: 'create'; dueDate: string | null }
   | { mode: 'edit'; id: string }
@@ -59,6 +61,7 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [tagsExpanded, setTagsExpanded] = useState(false)
   const [today] = useState(todayISO)
   const composerRef = useRef<HTMLInputElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -68,6 +71,16 @@ export default function App() {
     tag && tagCounts.some((item) => item.tag.toLowerCase() === tag.toLowerCase())
       ? tag
       : null
+  const activeMobileTag = activeTag
+    ? tagCounts.find((item) => item.tag.toLowerCase() === activeTag.toLowerCase())
+    : undefined
+  const cappedMobileTags = tagCounts.slice(0, MOBILE_TAG_LIMIT)
+  const visibleMobileTags = tagsExpanded
+    ? tagCounts
+    : activeMobileTag &&
+        !cappedMobileTags.some((item) => item.tag === activeMobileTag.tag)
+      ? [...cappedMobileTags, activeMobileTag]
+      : cappedMobileTags
   const doneCount = countCompleted(tasks)
   const openCount = tasks.length - doneCount
   const visible = useMemo(
@@ -289,7 +302,7 @@ export default function App() {
               aria-label="Filter by tag"
               className="mb-4 flex flex-wrap items-center gap-1.5 lg:hidden"
             >
-              {tagCounts.map(({ tag: item, count }) => {
+              {visibleMobileTags.map(({ tag: item, count }) => {
                 const active = activeTag?.toLowerCase() === item.toLowerCase()
                 return (
                   <button
@@ -309,6 +322,16 @@ export default function App() {
                   </button>
                 )
               })}
+              {tagCounts.length > MOBILE_TAG_LIMIT && (
+                <button
+                  type="button"
+                  aria-expanded={tagsExpanded}
+                  onClick={() => setTagsExpanded((open) => !open)}
+                  className="inline-flex h-6 items-center rounded-full border border-line px-2.5 text-[11px] text-faint transition-colors hover:border-line-strong hover:text-ink"
+                >
+                  {tagsExpanded ? 'Less' : `+${tagCounts.length - MOBILE_TAG_LIMIT} more`}
+                </button>
+              )}
             </div>
           )}
 
@@ -563,6 +586,7 @@ export default function App() {
           onClose={() => setDialog(null)}
           onAutosave={(fields) => editTask(editingTask.id, fields)}
           onAddComment={(body) => comment(editingTask.id, body)}
+          onDelete={removeTask}
         />
       )}
 
