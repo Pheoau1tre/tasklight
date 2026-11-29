@@ -144,17 +144,24 @@ export function toggleTask(
 export interface TaskQuery {
   status: StatusFilter
   query: string
-  tag: string | null
+  tags: string[]
 }
 
-export function filterTasks(tasks: Task[], { status, query, tag }: TaskQuery): Task[] {
+export function filterTasks(tasks: Task[], { status, query, tags }: TaskQuery): Task[] {
   const needle = query.trim().toLowerCase()
-  const wantedTag = tag?.toLowerCase() ?? null
+  const wantedTags = tags.map((tag) => tag.toLowerCase())
 
   return tasks.filter((task) => {
     if (status === 'active' && task.completed) return false
     if (status === 'done' && !task.completed) return false
-    if (wantedTag && !task.tags.some((t) => t.toLowerCase() === wantedTag)) return false
+    if (
+      wantedTags.length > 0 &&
+      !wantedTags.every((wanted) =>
+        task.tags.some((tag) => tag.toLowerCase() === wanted),
+      )
+    ) {
+      return false
+    }
     if (!needle) return true
     return (
       task.title.toLowerCase().includes(needle) ||

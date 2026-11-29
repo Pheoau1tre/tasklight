@@ -16,7 +16,8 @@ instantly.
 - Tag lists show five or six entries with a Show all control
 - Repeating tasks (daily / weekly / monthly): completing one rolls it to its
   next due date instead of duplicating it
-- Search, status filters, tag filters, and a command palette
+- Search, status filters, multi-select tag filters, and a command palette
+- Multiple tags use AND matching; impossible combinations show an empty state
 - JSON export and import with an undoable replace flow
 - Saved-state indicator, PWA manifest, app icons, and an OG share card
 - Undo for deletes, bulk clearing, and imports

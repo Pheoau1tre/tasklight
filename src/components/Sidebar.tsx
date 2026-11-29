@@ -8,8 +8,9 @@ interface SidebarProps {
   view: ViewMode
   onViewChange: (view: ViewMode) => void
   tagCounts: TagCount[]
-  activeTag: string | null
-  onTagChange: (tag: string | null) => void
+  activeTags: string[]
+  onTagToggle: (tag: string) => void
+  onClearTags: () => void
   openCount: number
   doneCount: number
   saving: boolean
@@ -28,8 +29,9 @@ export function Sidebar({
   view,
   onViewChange,
   tagCounts,
-  activeTag,
-  onTagChange,
+  activeTags,
+  onTagToggle,
+  onClearTags,
   openCount,
   doneCount,
   saving,
@@ -37,15 +39,20 @@ export function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   const [showAllTags, setShowAllTags] = useState(false)
-  const activeEntry = activeTag
-    ? tagCounts.find((item) => item.tag.toLowerCase() === activeTag.toLowerCase())
-    : undefined
+  const activeEntries = tagCounts.filter((item) =>
+    activeTags.some((tag) => tag.toLowerCase() === item.tag.toLowerCase()),
+  )
   const cappedTags = tagCounts.slice(0, TAG_LIMIT)
   const visibleTags = showAllTags
     ? tagCounts
-    : activeEntry && !cappedTags.some((item) => item.tag === activeEntry.tag)
-      ? [...cappedTags, activeEntry]
-      : cappedTags
+    : [
+        ...new Map(
+          [...cappedTags, ...activeEntries].map((item) => [
+            item.tag.toLowerCase(),
+            item,
+          ]),
+        ).values(),
+      ]
 
   return (
     <aside aria-label="Workspace" className="hidden w-56 shrink-0 lg:block">
@@ -84,10 +91,10 @@ export function Sidebar({
         <section>
           <div className="flex items-center justify-between px-2">
             <p className="text-[10px] font-medium uppercase tracking-wider text-faint">Tags</p>
-            {activeTag && (
+            {activeTags.length > 0 && (
               <button
                 type="button"
-                onClick={() => onTagChange(null)}
+                onClick={onClearTags}
                 className="rounded px-1 text-[10px] text-muted transition-colors hover:text-ink"
               >
                 Clear
@@ -100,13 +107,15 @@ export function Sidebar({
           ) : (
             <div className="mt-2 space-y-0.5">
               {visibleTags.map(({ tag, count }) => {
-                const active = activeTag?.toLowerCase() === tag.toLowerCase()
+                const active = activeTags.some(
+                  (selected) => selected.toLowerCase() === tag.toLowerCase(),
+                )
                 return (
                   <button
                     key={tag}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => onTagChange(active ? null : tag)}
+                    onClick={() => onTagToggle(tag)}
                     className={cx(
                       'flex h-7 w-full items-center gap-1.5 rounded-control px-2 text-xs transition-colors',
                       active

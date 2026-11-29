@@ -83,9 +83,23 @@ describe('filterTasks', () => {
   ]
 
   it('filters by status, text, and tag together', () => {
-    expect(filterTasks(tasks, { status: 'active', query: 'milk', tag: null })).toHaveLength(1)
-    expect(filterTasks(tasks, { status: 'done', query: '', tag: 'work' })).toHaveLength(1)
-    expect(filterTasks(tasks, { status: 'all', query: 'zzz', tag: null })).toHaveLength(0)
+    expect(filterTasks(tasks, { status: 'active', query: 'milk', tags: [] })).toHaveLength(1)
+    expect(filterTasks(tasks, { status: 'done', query: '', tags: ['work'] })).toHaveLength(1)
+    expect(filterTasks(tasks, { status: 'all', query: 'zzz', tags: [] })).toHaveLength(0)
+  })
+
+  it('requires every selected tag and returns nothing for impossible combinations', () => {
+    const tagged = [
+      task({ title: 'Both', tags: ['Work', 'Urgent'] }),
+      task({ title: 'One', tags: ['Work'] }),
+    ]
+
+    expect(
+      filterTasks(tagged, { status: 'all', query: '', tags: ['work', 'urgent'] }),
+    ).toHaveLength(1)
+    expect(
+      filterTasks(tagged, { status: 'all', query: '', tags: ['work', 'home'] }),
+    ).toHaveLength(0)
   })
 })
 

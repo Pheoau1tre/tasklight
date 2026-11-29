@@ -12,7 +12,13 @@ import { Toaster } from './components/Toaster'
 import { useTasks } from './hooks/useTasks'
 import { cx } from './lib/cx'
 import { formatToday, todayISO } from './lib/date'
-import { collectTagCounts, countCompleted, filterTasks, groupTasks } from './lib/tasks'
+import {
+  collectTagCounts,
+  countCompleted,
+  filterTasks,
+  groupTasks,
+  type TagCount,
+} from './lib/tasks'
 import type { StatusFilter, TaskFields, ViewMode } from './types'
 
 const FILTERS: Array<{ value: StatusFilter; label: string }> = [
@@ -57,7 +63,7 @@ export default function App() {
   const [view, setView] = useState<ViewMode>('list')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
-  const [tag, setTag] = useState<string | null>(null)
+  const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -67,34 +73,39 @@ export default function App() {
   const searchRef = useRef<HTMLInputElement>(null)
 
   const tagCounts = useMemo(() => collectTagCounts(tasks), [tasks])
-  const activeTag =
-    tag && tagCounts.some((item) => item.tag.toLowerCase() === tag.toLowerCase())
-      ? tag
-      : null
-  const activeMobileTag = activeTag
-    ? tagCounts.find((item) => item.tag.toLowerCase() === activeTag.toLowerCase())
-    : undefined
+  const activeTags = selectedTags.filter((selected) =>
+    tagCounts.some((item) => item.tag.toLowerCase() === selected.toLowerCase()),
+  )
+  const activeMobileEntries = activeTags
+    .map((selected) =>
+      tagCounts.find((item) => item.tag.toLowerCase() === selected.toLowerCase()),
+    )
+    .filter((item): item is TagCount => Boolean(item))
   const cappedMobileTags = tagCounts.slice(0, MOBILE_TAG_LIMIT)
   const visibleMobileTags = tagsExpanded
     ? tagCounts
-    : activeMobileTag &&
-        !cappedMobileTags.some((item) => item.tag === activeMobileTag.tag)
-      ? [...cappedMobileTags, activeMobileTag]
-      : cappedMobileTags
+    : [
+        ...new Map(
+          [...cappedMobileTags, ...activeMobileEntries].map((item) => [
+            item.tag.toLowerCase(),
+            item,
+          ]),
+        ).values(),
+      ]
   const doneCount = countCompleted(tasks)
   const openCount = tasks.length - doneCount
   const visible = useMemo(
-    () => filterTasks(tasks, { status, query, tag: activeTag }),
-    [tasks, status, query, activeTag],
+    () => filterTasks(tasks, { status, query, tags: activeTags }),
+    [tasks, status, query, activeTags],
   )
   const calendarTasks = useMemo(
-    () => filterTasks(tasks, { status: 'all', query: '', tag: activeTag }),
-    [tasks, activeTag],
+    () => filterTasks(tasks, { status: 'all', query: '', tags: activeTags }),
+    [tasks, activeTags],
   )
   const groups = useMemo(() => groupTasks(visible, today), [visible, today])
   const editingTask =
     dialog?.mode === 'edit' ? (tasks.find((task) => task.id === dialog.id) ?? null) : null
-  const filtersActive = status !== 'all' || query.trim() !== '' || activeTag !== null
+  const filtersActive = status !== 'all' || query.trim() !== '' || activeTags.length > 0
 
   const startNewTask = useCallback(() => {
     if (view === 'calendar') {
@@ -114,9 +125,17 @@ export default function App() {
     setView('list')
   }
 
+  function toggleTag(next: string) {
+    setSelectedTags((current) =>
+      current.some((tag) => tag.toLowerCase() === next.toLowerCase())
+        ? current.filter((tag) => tag.toLowerCase() !== next.toLowerCase())
+        : [...current, next],
+    )
+  }
+
   function resetFilters() {
     setQuery('')
-    setTag(null)
+    setSelectedTags([])
     setStatus('all')
   }
 
@@ -227,8 +246,9 @@ export default function App() {
           view={view}
           onViewChange={setView}
           tagCounts={tagCounts}
-          activeTag={activeTag}
-          onTagChange={setTag}
+          activeTags={activeTags}
+          onTagToggle={toggleTag}
+          onClearTags={() => setSelectedTags([])}
           openCount={openCount}
           doneCount={doneCount}
           saving={saving}
@@ -250,13 +270,14 @@ export default function App() {
                   </span>
                 </div>
                 <p className="mt-1.5 text-[12px] text-muted">
+                  <span className="text-faint">{formatToday()}</span>
+                  <span className="px-1.5 text-line-strong">·</span>
                   Plan calmly. Nothing leaves this browser.
                 </p>
               </div>
             </div>
 
             <div className="flex w-full flex-wrap items-center justify-between gap-3 md:w-auto md:justify-end">
-              <p className="hidden text-[12px] text-muted md:block">{formatToday()}</p>
               <p className="text-[13px] text-muted lg:hidden">
                 <span className="tabular font-medium text-ink">{openCount}</span> open
                 <span className="px-1.5 text-line-strong">·</span>
@@ -311,13 +332,15 @@ export default function App() {
               className="mb-4 flex flex-wrap items-center gap-1.5 lg:hidden"
             >
               {visibleMobileTags.map(({ tag: item, count }) => {
-                const active = activeTag?.toLowerCase() === item.toLowerCase()
+                const active = activeTags.some(
+                  (selected) => selected.toLowerCase() === item.toLowerCase(),
+                )
                 return (
                   <button
                     key={item}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setTag(active ? null : item)}
+                    onClick={() => toggleTag(item)}
                     className={cx(
                       'inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] transition-colors',
                       active
@@ -338,6 +361,15 @@ export default function App() {
                   className="inline-flex h-6 items-center rounded-full border border-line px-2.5 text-[11px] text-faint transition-colors hover:border-line-strong hover:text-ink"
                 >
                   {tagsExpanded ? 'Less' : `+${tagCounts.length - MOBILE_TAG_LIMIT} more`}
+                </button>
+              )}
+              {activeTags.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTags([])}
+                  className="inline-flex h-6 items-center rounded-full px-2 text-[11px] text-faint transition-colors hover:bg-hover hover:text-ink"
+                >
+                  Clear tags
                 </button>
               )}
             </div>
@@ -474,7 +506,9 @@ export default function App() {
                   </h2>
                   <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">
                     {filtersActive
-                      ? 'Try a different search, status, or tag.'
+                      ? activeTags.length > 1
+                        ? 'No tasks match all selected tags.'
+                        : 'Try a different search, status, or tag.'
                       : 'Add your first task above. Everything stays in this browser.'}
                   </p>
                   <button
@@ -522,7 +556,7 @@ export default function App() {
                             onToggle={toggle}
                             onEdit={(id) => setDialog({ mode: 'edit', id })}
                             onDelete={removeTask}
-                            onTagClick={setTag}
+                            onTagClick={toggleTag}
                           />
                         ))}
                       </ul>
