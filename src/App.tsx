@@ -10,6 +10,7 @@ import { Sidebar } from './components/Sidebar'
 import { TaskItem } from './components/TaskItem'
 import { TaskSheet } from './components/TaskSheet'
 import { Toaster } from './components/Toaster'
+import { useAnalyticsPrefs } from './hooks/useAnalyticsPrefs'
 import { useTasks } from './hooks/useTasks'
 import { useWeeklyGoal } from './hooks/useWeeklyGoal'
 import { cx } from './lib/cx'
@@ -66,6 +67,7 @@ export default function App() {
     toggle,
     removeTask,
     clearCompleted,
+    rebuildHistory,
   } = useTasks()
 
   const [view, setView] = useState<ViewMode>('list')
@@ -78,6 +80,8 @@ export default function App() {
   const [tagsExpanded, setTagsExpanded] = useState(false)
   const [today, setToday] = useState(todayISO)
   const [weeklyGoal, setWeeklyGoal] = useWeeklyGoal()
+  const { startDate, restDays, setStartDate, toggleRestDay, clearRestDays } =
+    useAnalyticsPrefs()
   const composerRef = useRef<HTMLInputElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -248,6 +252,12 @@ export default function App() {
       hint: 'A',
       keywords: 'insights stats streak momentum achievements',
       run: () => setView('analytics'),
+    },
+    {
+      id: 'rest-day',
+      label: restDays.includes(today) ? 'Remove today’s rest day' : 'Take a rest day',
+      keywords: 'streak grace pause forgive',
+      run: () => toggleRestDay(today),
     },
     {
       id: 'settings',
@@ -631,8 +641,15 @@ export default function App() {
               weeklyGoal={weeklyGoal}
               hasData={tasks.length > 0 || events.length > 0}
               scopeTags={activeTags}
+              startDate={startDate}
+              restDays={restDays}
               onGoalChange={setWeeklyGoal}
               onClearScope={() => setSelectedTags([])}
+              onStartFresh={() => setStartDate(today)}
+              onRestoreHistory={() => setStartDate(null)}
+              onRebuildHistory={rebuildHistory}
+              onToggleRestDay={() => toggleRestDay(today)}
+              onClearRestDays={clearRestDays}
               onEdit={(id) => setDialog({ mode: 'edit', id })}
               onToggle={toggle}
               onNewTask={startNewTask}
@@ -706,7 +723,12 @@ export default function App() {
           events={events}
           saving={saving}
           lastSavedAt={lastSavedAt}
-          onImport={replaceAll}
+          onImport={(nextTasks, nextEvents) => {
+            // Imported history should be visible, not hidden by an old window.
+            setStartDate(null)
+            clearRestDays()
+            replaceAll(nextTasks, nextEvents)
+          }}
           onClose={() => setSettingsOpen(false)}
         />
       )}

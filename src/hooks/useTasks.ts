@@ -7,6 +7,7 @@ import {
   loadEvents,
   loadTasks,
   replaceAllData,
+  replaceEvents,
   saveTask,
   saveTaskWithEvents,
 } from '../lib/db'
@@ -206,6 +207,23 @@ export function useTasks() {
     [commit, commitEvents, notify, persist],
   )
 
+  /** Repairs analytics from the tasks that still exist. */
+  const rebuildHistory = useCallback(() => {
+    const previousEvents = eventsRef.current
+    const currentTasks = tasksRef.current
+    const rebuilt = seedEvents(currentTasks)
+    commitEvents(rebuilt)
+    void persist(() => replaceEvents(rebuilt))
+    const noun = currentTasks.length === 1 ? 'task' : 'tasks'
+    notify(`Analytics rebuilt from ${currentTasks.length} ${noun}.`, {
+      label: 'Undo',
+      run: () => {
+        commitEvents(previousEvents)
+        void persist(() => replaceEvents(previousEvents))
+      },
+    })
+  }, [commitEvents, notify, persist])
+
   const removeTask = useCallback(
     (id: string) => {
       const target = tasksRef.current.find((task) => task.id === id)
@@ -268,5 +286,6 @@ export function useTasks() {
     toggle,
     removeTask,
     clearCompleted,
+    rebuildHistory,
   }
 }
