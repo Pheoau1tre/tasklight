@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { MAX_WEEKLY_GOAL, MIN_WEEKLY_GOAL } from '../hooks/useWeeklyGoal'
 import { summarize, type Achievement, type DayActivity } from '../lib/analytics'
 import { cx } from '../lib/cx'
 import { formatDue } from '../lib/date'
 import type { Task, TaskEvent } from '../types'
+import { HistoryDialog } from './HistoryDialog'
 import { Icon, type IconName } from './Icon'
 
 interface AnalyticsViewProps {
@@ -13,8 +14,15 @@ interface AnalyticsViewProps {
   weeklyGoal: number
   hasData: boolean
   scopeTags: string[]
+  startDate: string | null
+  restDays: string[]
   onGoalChange: (next: number) => void
   onClearScope: () => void
+  onStartFresh: () => void
+  onRestoreHistory: () => void
+  onRebuildHistory: () => void
+  onToggleRestDay: () => void
+  onClearRestDays: () => void
   onEdit: (id: string) => void
   onToggle: (id: string) => void
   onNewTask: () => void
@@ -345,15 +353,24 @@ export function AnalyticsView({
   weeklyGoal,
   hasData,
   scopeTags,
+  startDate,
+  restDays,
   onGoalChange,
   onClearScope,
+  onStartFresh,
+  onRestoreHistory,
+  onRebuildHistory,
+  onToggleRestDay,
+  onClearRestDays,
   onEdit,
   onToggle,
   onNewTask,
 }: AnalyticsViewProps) {
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const restToday = restDays.includes(today)
   const data = useMemo(
-    () => summarize(tasks, events, today, weeklyGoal),
-    [tasks, events, today, weeklyGoal],
+    () => summarize(tasks, events, today, weeklyGoal, { startDate, restDays }),
+    [tasks, events, today, weeklyGoal, startDate, restDays],
   )
 
   if (tasks.length === 0 && events.length === 0) {
@@ -431,6 +448,34 @@ export function AnalyticsView({
               </button>
             </span>
           )}
+          {startDate && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[10px] text-muted">
+              Since {formatDue(startDate, today)}
+            </span>
+          )}
+          <button
+            type="button"
+            aria-pressed={restToday}
+            onClick={onToggleRestDay}
+            className={cx(
+              'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[10px] transition-colors',
+              restToday
+                ? 'border-accent/40 bg-accent/10 text-accent'
+                : 'border-line text-muted hover:border-line-strong hover:text-ink',
+            )}
+          >
+            <Icon name="flame" className="size-3" />
+            Rest day
+          </button>
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            aria-label="Open analytics history and reset options"
+            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-[10px] text-muted transition-colors hover:border-line-strong hover:text-ink"
+          >
+            <Icon name="clock" className="size-3" />
+            History
+          </button>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[10px] text-faint">
             <span className="size-1.5 rounded-full bg-low" aria-hidden="true" />
             Computed on this device
@@ -465,9 +510,13 @@ export function AnalyticsView({
           label="Streak"
           value={`${data.streak.current}d`}
           hint={
-            <>
-              Best {data.streak.best}d · {data.todayCompleted} today
-            </>
+            restToday ? (
+              <>Rest day today · best {data.streak.best}d</>
+            ) : (
+              <>
+                Best {data.streak.best}d · {data.todayCompleted} today
+              </>
+            )
           }
           icon="flame"
           tone="medium"
@@ -719,9 +768,26 @@ export function AnalyticsView({
               <Icon name="clock" className="size-3" />
               {data.dueNext7} tasks due in the next 7 days
             </p>
+            <p className="mt-1.5 text-[10px] leading-relaxed text-faint">
+              Late is still progress. A late completion counts toward your streak.
+            </p>
           </SectionCard>
         </div>
       </div>
+
+      {historyOpen && (
+        <HistoryDialog
+          startDate={startDate}
+          restDays={restDays}
+          today={today}
+          onStartFresh={onStartFresh}
+          onRestore={onRestoreHistory}
+          onRebuild={onRebuildHistory}
+          onToggleRestDay={onToggleRestDay}
+          onClearRestDays={onClearRestDays}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
     </div>
   )
 }

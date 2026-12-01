@@ -178,6 +178,15 @@ export async function deleteTask(id: string): Promise<void> {
   await transactionDone(transaction)
 }
 
+export async function replaceEvents(events: TaskEvent[]): Promise<void> {
+  const db = await openDatabase()
+  const transaction = db.transaction(EVENT_STORE, 'readwrite')
+  const eventStore = transaction.objectStore(EVENT_STORE)
+  eventStore.clear()
+  for (const event of events) eventStore.put(event)
+  await transactionDone(transaction)
+}
+
 export async function replaceAllData(
   tasks: Task[],
   events: TaskEvent[],
