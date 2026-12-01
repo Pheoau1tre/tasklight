@@ -54,6 +54,13 @@ export interface Achievement {
   unlocked: boolean
 }
 
+export interface AnalyticsOptions {
+  /** Hide history before this local day. `null` or omitted keeps everything. */
+  startDate?: string | null
+  /** Local days treated as rest: they keep a streak alive without adding to it. */
+  restDays?: string[]
+}
+
 export interface Analytics {
   total: number
   open: number
@@ -118,24 +125,29 @@ function countByDate(events: TaskEvent[], type: TaskEvent['type']): Map<string, 
   return counts
 }
 
-function currentStreak(dates: Set<string>, today: string): number {
-  let cursor = dates.has(today) ? today : addDays(today, -1)
+function currentStreak(
+  dates: Set<string>,
+  today: string,
+  restDays: Set<string>,
+): number {
+  let cursor = dates.has(today) || restDays.has(today) ? today : addDays(today, -1)
   let streak = 0
-  while (dates.has(cursor)) {
-    streak += 1
+  while (dates.has(cursor) || restDays.has(cursor)) {
+    if (dates.has(cursor)) streak += 1
     cursor = addDays(cursor, -1)
   }
   return streak
 }
 
-function bestStreak(dates: Set<string>): number {
+function bestStreak(dates: Set<string>, restDays: Set<string>): number {
+  const active = new Set([...dates, ...restDays])
+  const starts = [...active].filter((date) => !active.has(addDays(date, -1)))
   let best = 0
-  for (const date of dates) {
-    if (dates.has(addDays(date, -1))) continue
+  for (const start of starts) {
     let run = 0
-    let cursor = date
-    while (dates.has(cursor)) {
-      run += 1
+    let cursor = start
+    while (active.has(cursor)) {
+      if (dates.has(cursor)) run += 1
       cursor = addDays(cursor, 1)
     }
     if (run > best) best = run
@@ -343,8 +355,23 @@ export function summarize(
   events: TaskEvent[],
   today: string = todayISO(),
   weeklyGoal = 10,
+  options: AnalyticsOptions = {},
 ): Analytics {
-  const merged = [...events, ...seedEvents(tasks, events)]
+  const startDate = options.startDate ?? null
+  const restDays = new Set(options.restDays ?? [])
+  const allMerged = [...events, ...seedEvents(tasks, events)]
+  const fullOrdered = [...allMerged].sort((a, b) => a.at.localeCompare(b.at))
+  const fullHistory = [
+    ...fullOrdered.filter((event) => event.type !== 'completed'),
+    ...reconciledCompletions(fullOrdered),
+  ]
+  const fullDates = new Set(completedDates(fullHistory))
+
+  const merged = allMerged.filter((event) => {
+    if (!startDate) return true
+    const date = eventDate(event.at)
+    return date !== null && date >= startDate
+  })
   const ordered = [...merged].sort((a, b) => a.at.localeCompare(b.at))
   const history = [
     ...ordered.filter((event) => event.type !== 'completed'),
@@ -368,11 +395,13 @@ export function summarize(
   ).length
 
   const streak: StreakInfo = {
-    current: currentStreak(dates, today),
-    best: bestStreak(dates),
+    current: currentStreak(dates, today, restDays),
+    // Best streak and the weekly goal are durable: a fresh window should not
+    // take away progress the user already earned.
+    best: bestStreak(fullDates, restDays),
     todayDone: countByDate(history, 'completed').get(today) ?? 0,
   }
-  const weekly = buildWeek(history, today, weeklyGoal)
+  const weekly = buildWeek(fullHistory, today, weeklyGoal)
   const onTime = buildOnTime(history)
 
   const goalScore = Math.min(1, weekly.completed / weekly.goal) * 40
@@ -381,7 +410,7 @@ export function summarize(
   const overdueScore = overdue === 0 ? 15 : Math.max(0, 15 - overdue * 2)
   const momentum = Math.round(goalScore + streakScore + onTimeScore + overdueScore)
 
-  const completedTotal = history.filter((event) => event.type === 'completed').length
+  const completedTotal = fullHistory.filter((event) => event.type === 'completed').length
   const tagCount = new Set(tasks.flatMap((task) => task.tags.map((tag) => tag.toLowerCase())))
     .size
   const datedOpen = tasks.filter((task) => !task.completed && task.dueDate).length

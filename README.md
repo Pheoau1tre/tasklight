@@ -159,6 +159,24 @@ completion history.
 The event log is append-only, so clearing completed tasks does not erase your
 history. Exports include the history, and imports restore it when present.
 
+### Reset analytics without losing work
+
+Late work still counts. The analytics page is a snapshot, not a verdict, so
+**History** offers calm ways to change the window:
+
+- **Start fresh today** hides earlier days from the dashboard. Tasks and raw
+  history stay untouched, and **Show full history** brings everything back.
+- **Rebuild from tasks** recomputes history from the tasks you still have. Use it
+  if numbers look wrong. It drops history for deleted tasks and repeated
+  completions.
+- **Rest day** keeps your streak alive for today without counting a completion.
+  It does not hide late work or change any task.
+
+Starting fresh resets the current streak, charts, and on-time window. Your best
+streak, this week's progress, and earned achievements stay, because you already
+earned them. No reset action deletes your tasks. Starting fresh and rest days are
+reversible.
+
 ### Use the calendar
 
 Click a day number or empty part of a day to open its day panel. The panel lets

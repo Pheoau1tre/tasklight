@@ -151,6 +151,50 @@ describe('summarize', () => {
   })
 })
 
+describe('history window and rest days', () => {
+  const today = '2026-12-01'
+
+  it('hides history before the chosen start day', () => {
+    const events = [
+      event('completed', '2026-11-28T10:00:00'),
+      event('completed', '2026-11-30T10:00:00'),
+      event('completed', '2026-12-01T10:00:00'),
+    ]
+    const result = summarize([], events, today, 10, { startDate: '2026-11-30' })
+    expect(result.streak.current).toBe(2)
+    expect(result.weekly.completed).toBe(2)
+    expect(result.series.find((day) => day.date === '2026-11-28')?.completed).toBe(0)
+    expect(result.series.find((day) => day.date === '2026-11-30')?.completed).toBe(1)
+  })
+
+  it('keeps weekly progress and earned achievements after a fresh start', () => {
+    const events = [
+      event('completed', '2026-11-30T10:00:00'),
+      event('completed', '2026-12-01T10:00:00'),
+    ]
+    const result = summarize([], events, today, 10, { startDate: today })
+    expect(result.streak.current).toBe(1)
+    expect(result.streak.best).toBe(2)
+    expect(result.weekly.completed).toBe(2)
+    expect(result.achievements.find((item) => item.id === 'first')?.unlocked).toBe(true)
+    expect(result.series.find((day) => day.date === '2026-11-30')?.completed).toBe(0)
+  })
+
+  it('lets a rest day bridge a streak without counting a completion', () => {
+    const events = [
+      event('completed', '2026-11-29T10:00:00'),
+      event('completed', '2026-12-01T10:00:00'),
+    ]
+    const plain = summarize([], events, today, 10)
+    const rested = summarize([], events, today, 10, {
+      restDays: ['2026-11-30'],
+    })
+    expect(plain.streak.current).toBe(1)
+    expect(rested.streak.current).toBe(2)
+    expect(rested.streak.best).toBe(2)
+  })
+})
+
 describe('seedEvents', () => {
   it('backfills created and completed history once', () => {
     const done = task({
