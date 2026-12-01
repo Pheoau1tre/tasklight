@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnalyticsView } from './components/AnalyticsView'
 import { BrandMark } from './components/BrandMark'
 import { CalendarView } from './components/CalendarView'
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette'
@@ -10,6 +11,7 @@ import { TaskItem } from './components/TaskItem'
 import { TaskSheet } from './components/TaskSheet'
 import { Toaster } from './components/Toaster'
 import { useTasks } from './hooks/useTasks'
+import { useWeeklyGoal } from './hooks/useWeeklyGoal'
 import { cx } from './lib/cx'
 import { formatToday, todayISO } from './lib/date'
 import {
@@ -27,9 +29,14 @@ const FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'done', label: 'Done' },
 ]
 
-const VIEW_OPTIONS: Array<{ value: ViewMode; label: string; icon: 'list' | 'calendar' }> = [
+const VIEW_OPTIONS: Array<{
+  value: ViewMode
+  label: string
+  icon: 'list' | 'calendar' | 'chart'
+}> = [
   { value: 'list', label: 'List', icon: 'list' },
   { value: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { value: 'analytics', label: 'Analytics', icon: 'chart' },
 ]
 
 const MOBILE_TAG_LIMIT = 6
@@ -45,6 +52,7 @@ const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl'
 export default function App() {
   const {
     tasks,
+    events,
     phase,
     notice,
     saving,
@@ -68,13 +76,18 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [tagsExpanded, setTagsExpanded] = useState(false)
-  const [today] = useState(todayISO)
+  const [today, setToday] = useState(todayISO)
+  const [weeklyGoal, setWeeklyGoal] = useWeeklyGoal()
   const composerRef = useRef<HTMLInputElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
   const tagCounts = useMemo(() => collectTagCounts(tasks), [tasks])
-  const activeTags = selectedTags.filter((selected) =>
-    tagCounts.some((item) => item.tag.toLowerCase() === selected.toLowerCase()),
+  const activeTags = useMemo(
+    () =>
+      selectedTags.filter((selected) =>
+        tagCounts.some((item) => item.tag.toLowerCase() === selected.toLowerCase()),
+      ),
+    [selectedTags, tagCounts],
   )
   const activeMobileEntries = activeTags
     .map((selected) =>
@@ -102,6 +115,15 @@ export default function App() {
     () => filterTasks(tasks, { status: 'all', query: '', tags: activeTags }),
     [tasks, activeTags],
   )
+  const analyticsEvents = useMemo(() => {
+    if (activeTags.length === 0) return events
+    const wanted = activeTags.map((tag) => tag.toLowerCase())
+    return events.filter((event) =>
+      wanted.every((tag) =>
+        event.tags.some((eventTag) => eventTag.toLowerCase() === tag),
+      ),
+    )
+  }, [events, activeTags])
   const groups = useMemo(() => groupTasks(visible, today), [visible, today])
   const editingTask =
     dialog?.mode === 'edit' ? (tasks.find((task) => task.id === dialog.id) ?? null) : null
@@ -110,14 +132,32 @@ export default function App() {
   const startNewTask = useCallback(() => {
     if (view === 'calendar') {
       setDialog({ mode: 'create', dueDate: today })
-    } else {
-      composerRef.current?.focus()
+      return
     }
+    setView('list')
+    window.setTimeout(() => composerRef.current?.focus(), 0)
   }, [view, today])
 
   const focusSearch = useCallback(() => {
     setView('list')
     window.setTimeout(() => searchRef.current?.focus(), 0)
+  }, [])
+
+  useEffect(() => {
+    function syncDay() {
+      setToday((current) => {
+        const next = todayISO()
+        return next === current ? current : next
+      })
+    }
+    const interval = window.setInterval(syncDay, 60_000)
+    document.addEventListener('visibilitychange', syncDay)
+    window.addEventListener('focus', syncDay)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', syncDay)
+      window.removeEventListener('focus', syncDay)
+    }
   }, [])
 
   function showStatus(next: StatusFilter) {
@@ -165,6 +205,9 @@ export default function App() {
       } else if (event.key === '/') {
         event.preventDefault()
         focusSearch()
+      } else if (event.key === 'a' || event.key === 'A') {
+        event.preventDefault()
+        setView('analytics')
       }
     }
 
@@ -198,6 +241,13 @@ export default function App() {
       label: 'Open calendar view',
       keywords: 'month schedule',
       run: () => setView('calendar'),
+    },
+    {
+      id: 'analytics-view',
+      label: 'Open analytics',
+      hint: 'A',
+      keywords: 'insights stats streak momentum achievements',
+      run: () => setView('analytics'),
     },
     {
       id: 'settings',
@@ -565,13 +615,27 @@ export default function App() {
                 </div>
               )}
             </section>
-          ) : (
+          ) : view === 'calendar' ? (
             <CalendarView
               tasks={calendarTasks}
               today={today}
               onEdit={(id) => setDialog({ mode: 'edit', id })}
               onCreate={(dateISO) => setDialog({ mode: 'create', dueDate: dateISO })}
               onToggle={toggle}
+            />
+          ) : (
+            <AnalyticsView
+              tasks={calendarTasks}
+              events={analyticsEvents}
+              today={today}
+              weeklyGoal={weeklyGoal}
+              hasData={tasks.length > 0 || events.length > 0}
+              scopeTags={activeTags}
+              onGoalChange={setWeeklyGoal}
+              onClearScope={() => setSelectedTags([])}
+              onEdit={(id) => setDialog({ mode: 'edit', id })}
+              onToggle={toggle}
+              onNewTask={startNewTask}
             />
           )}
 
@@ -581,6 +645,10 @@ export default function App() {
               {view === 'list' ? (
                 <span className="hidden sm:inline">
                   Press N for a new task, / to search.
+                </span>
+              ) : view === 'analytics' ? (
+                <span className="hidden sm:inline">
+                  Press A for analytics. Streaks and goals stay on this device.
                 </span>
               ) : (
                 <span className="hidden sm:inline">
@@ -635,6 +703,7 @@ export default function App() {
       {settingsOpen && (
         <SettingsDialog
           tasks={tasks}
+          events={events}
           saving={saving}
           lastSavedAt={lastSavedAt}
           onImport={replaceAll}

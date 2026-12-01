@@ -5,6 +5,7 @@ import {
   type TaskFields,
 } from '../types'
 import { addDays, nextDueDate, todayISO } from './date'
+import { newId } from './id'
 
 export const MAX_TAGS = 6
 const MAX_TAG_LENGTH = 24
@@ -44,13 +45,6 @@ export function sanitizeFields(fields: TaskFields): TaskFields {
     recurrence: fields.dueDate ? fields.recurrence : 'none',
     bio: fields.bio.replace(/\r\n/g, '\n').trim().slice(0, 4000),
   }
-}
-
-function newId(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID()
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
 export function createTask(fields: TaskFields, now: Date = new Date()): Task {

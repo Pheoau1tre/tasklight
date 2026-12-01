@@ -4,7 +4,7 @@ export type Recurrence = 'none' | 'daily' | 'weekly' | 'monthly'
 
 export type StatusFilter = 'all' | 'active' | 'done'
 
-export type ViewMode = 'list' | 'calendar'
+export type ViewMode = 'list' | 'calendar' | 'analytics'
 
 export interface TaskComment {
   id: string
@@ -26,6 +26,24 @@ export interface Task {
   createdAt: string
   updatedAt: string
   completedAt: string | null
+}
+
+export type TaskEventType = 'created' | 'completed' | 'reopened' | 'deleted' | 'imported'
+
+/**
+ * A small, append-only history record. Events stay useful after a task is
+ * deleted, so analytics can be accurate without keeping deleted tasks around.
+ */
+export interface TaskEvent {
+  id: string
+  taskId: string
+  type: TaskEventType
+  /** ISO timestamp. */
+  at: string
+  title: string
+  priority: Priority
+  dueDate: string | null
+  tags: string[]
 }
 
 /** The user-editable part of a task. */

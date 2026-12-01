@@ -18,9 +18,14 @@ interface SidebarProps {
   onOpenSettings: () => void
 }
 
-const VIEWS: Array<{ value: ViewMode; label: string; icon: 'list' | 'calendar' }> = [
+const VIEWS: Array<{
+  value: ViewMode
+  label: string
+  icon: 'list' | 'calendar' | 'chart'
+}> = [
   { value: 'list', label: 'List', icon: 'list' },
   { value: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { value: 'analytics', label: 'Analytics', icon: 'chart' },
 ]
 
 const TAG_LIMIT = 5

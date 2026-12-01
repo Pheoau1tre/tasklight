@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in tasklight is broken or behaves unexpectedly.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. tasklight runs locally, so browser details matter.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the behavior you saw.
+      placeholder: Clicking a tag cleared my other tag filters.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: Both selected tags should stay active.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add two tagged tasks.
+        2. Select one tag.
+        3. Select a second tag.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Firefox 133 on macOS 15
+    validations:
+      required: true
+  - type: dropdown
+    id: view
+    attributes:
+      label: Where did it happen?
+      options:
+        - List view
+        - Calendar view
+        - Analytics view
+        - Settings or backup
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors (optional)
+      description: Open the browser console and paste any errors.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for a duplicate.
+          required: true
+        - label: I am using the latest version from main.
+          required: true

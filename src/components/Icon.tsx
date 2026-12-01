@@ -88,6 +88,40 @@ const paths: Record<string, ReactNode> = {
   spark: (
     <path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.4l-1.8-4.9L5 9.7l5.2-1.8z" />
   ),
+  chart: (
+    <>
+      <path d="M4 20V10" />
+      <path d="M10 20V4" />
+      <path d="M16 20v-7" />
+      <path d="M22 20H2" />
+    </>
+  ),
+  flame: (
+    <path d="M12 3c1.8 3.2 5.5 5 5.5 9a5.5 5.5 0 1 1-11 0c0-1.7.8-3 1.8-4.2.3 1.6 1.2 2.5 2.2 2.7C11 8.4 10.7 5.4 12 3z" />
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  trophy: (
+    <>
+      <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+      <path d="M8 5H5v2a3 3 0 0 0 3 3" />
+      <path d="M16 5h3v2a3 3 0 0 1-3 3" />
+      <path d="M12 13v3" />
+      <path d="M9 20h6" />
+      <path d="M10 20v-2h4v2" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
 }
 
 export type IconName = keyof typeof paths
