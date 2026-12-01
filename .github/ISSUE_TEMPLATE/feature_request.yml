@@ -1,0 +1,51 @@
+name: Feature request
+description: Suggest a change that would make tasklight more useful.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        tasklight is deliberately local-first and calm. Features that keep data on
+        the device and avoid accounts fit best.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      placeholder: I cannot see which days I actually finish work.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      placeholder: Show a weekly completion chart on a new analytics view.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tasks and filtering
+        - Calendar
+        - Analytics and momentum
+        - Backups and storage
+        - Accessibility
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Local-first constraints
+      options:
+        - label: This can work without an account, server, or remote analytics.
+          required: true
+        - label: I searched existing issues for a duplicate.
+          required: true

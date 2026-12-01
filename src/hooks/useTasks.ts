@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDue } from '../lib/date'
 import {
-  deleteTask as deleteStoredTask,
-  deleteTasks,
+  appendEvents,
+  deleteTaskWithEvents,
+  deleteTasksWithEvents,
+  loadEvents,
   loadTasks,
-  replaceAllTasks as replaceAllStored,
+  replaceAllData,
   saveTask,
+  saveTaskWithEvents,
 } from '../lib/db'
+import { makeEvent, seedEvents } from '../lib/events'
 import { appendComment, createTask, sortTasks, toggleTask, updateTask } from '../lib/tasks'
-import { RECURRENCE_LABEL, type Task, type TaskFields } from '../types'
+import {
+  RECURRENCE_LABEL,
+  type Task,
+  type TaskEvent,
+  type TaskFields,
+} from '../types'
 
 export type LoadPhase = 'loading' | 'ready' | 'error'
 
@@ -25,17 +34,24 @@ export interface Notice {
 
 export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>([])
+  const [events, setEvents] = useState<TaskEvent[]>([])
   const [phase, setPhase] = useState<LoadPhase>('loading')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [pendingWrites, setPendingWrites] = useState(0)
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null)
   const tasksRef = useRef<Task[]>([])
+  const eventsRef = useRef<TaskEvent[]>([])
   const removedIds = useRef(new Set<string>())
   const noticeId = useRef(0)
 
   const commit = useCallback((next: Task[]) => {
     tasksRef.current = next
     setTasks(next)
+  }, [])
+
+  const commitEvents = useCallback((next: TaskEvent[]) => {
+    eventsRef.current = next
+    setEvents(next)
   }, [])
 
   const notify = useCallback((message: string, action?: NoticeAction) => {
@@ -47,25 +63,35 @@ export function useTasks() {
 
   /** A reload is authoritative: used for retry and write-failure recovery. */
   const reload = useCallback(async () => {
-    const stored = await loadTasks()
+    const [storedTasks, storedEvents] = await Promise.all([loadTasks(), loadEvents()])
     removedIds.current.clear()
-    commit(sortTasks(stored))
+    commit(sortTasks(storedTasks))
+    commitEvents(storedEvents)
     setPhase('ready')
-  }, [commit])
+  }, [commit, commitEvents])
 
   useEffect(() => {
     let cancelled = false
-    loadTasks()
-      .then((stored) => {
+    Promise.all([loadTasks(), loadEvents()])
+      .then(([storedTasks, storedEvents]) => {
         if (cancelled) return
         // Keep optimistic work made before hydration finished; last write wins.
-        const merged = new Map(stored.map((task) => [task.id, task]))
+        const merged = new Map(storedTasks.map((task) => [task.id, task]))
         for (const task of tasksRef.current) merged.set(task.id, task)
         for (const id of removedIds.current) merged.delete(id)
         removedIds.current.clear()
+
+        const seeded = seedEvents([...merged.values()], storedEvents)
+        const history = seeded.length > 0 ? [...storedEvents, ...seeded] : storedEvents
         commit(sortTasks([...merged.values()]))
+        commitEvents(history)
         setLastSavedAt(Date.now())
         setPhase('ready')
+        if (seeded.length > 0) {
+          void appendEvents(seeded).catch(() => {
+            notify('Task history could not be saved. Analytics may be incomplete.')
+          })
+        }
       })
       .catch(() => {
         if (!cancelled) setPhase('error')
@@ -73,7 +99,7 @@ export function useTasks() {
     return () => {
       cancelled = true
     }
-  }, [commit])
+  }, [commit, commitEvents, notify])
 
   /** Writes are optimistic; a failure re-reads IndexedDB so the UI cannot drift. */
   const persist = useCallback(
@@ -96,13 +122,24 @@ export function useTasks() {
     [notify, reload],
   )
 
+  /** History is shown immediately; its task write happens in one transaction. */
+  const stageEvents = useCallback(
+    (added: TaskEvent[]) => {
+      if (added.length === 0) return
+      commitEvents([...eventsRef.current, ...added])
+    },
+    [commitEvents],
+  )
+
   const addTask = useCallback(
     (fields: TaskFields) => {
       const created = createTask(fields)
+      const event = makeEvent('created', created)
       commit(sortTasks([created, ...tasksRef.current]))
-      void persist(() => saveTask(created))
+      stageEvents([event])
+      void persist(() => saveTaskWithEvents(created, [event]))
     },
-    [commit, persist],
+    [commit, persist, stageEvents],
   )
 
   const editTask = useCallback(
@@ -133,40 +170,51 @@ export function useTasks() {
       const current = tasksRef.current.find((task) => task.id === id)
       if (!current) return
       const { task, rolledTo } = toggleTask(current)
+      const event = rolledTo
+        ? makeEvent('completed', current)
+        : makeEvent(task.completed ? 'completed' : 'reopened', task)
       commit(sortTasks(tasksRef.current.map((item) => (item.id === id ? task : item))))
-      void persist(() => saveTask(task))
+      stageEvents([event])
+      void persist(() => saveTaskWithEvents(task, [event]))
       if (rolledTo) {
         notify(`${RECURRENCE_LABEL[current.recurrence]} task moved to ${formatDue(rolledTo)}.`)
       }
     },
-    [commit, notify, persist],
+    [commit, notify, persist, stageEvents],
   )
 
   const replaceAll = useCallback(
-    (next: Task[]) => {
-      const previous = tasksRef.current
+    (next: Task[], nextEvents?: TaskEvent[]) => {
+      const previousTasks = tasksRef.current
+      const previousEvents = eventsRef.current
       const sorted = sortTasks(next)
+      const base = nextEvents ?? []
+      const history = [...base, ...seedEvents(sorted, base)]
       commit(sorted)
-      void persist(() => replaceAllStored(sorted))
+      commitEvents(history)
+      void persist(() => replaceAllData(sorted, history))
       const noun = sorted.length === 1 ? 'task' : 'tasks'
       notify(`Imported ${sorted.length} ${noun}.`, {
         label: 'Undo',
         run: () => {
-          commit(previous)
-          void persist(() => replaceAllStored(previous))
+          commit(previousTasks)
+          commitEvents(previousEvents)
+          void persist(() => replaceAllData(previousTasks, previousEvents))
         },
       })
     },
-    [commit, notify, persist],
+    [commit, commitEvents, notify, persist],
   )
 
   const removeTask = useCallback(
     (id: string) => {
       const target = tasksRef.current.find((task) => task.id === id)
       if (!target) return
+      const event = makeEvent('deleted', target)
       removedIds.current.add(id)
       commit(tasksRef.current.filter((task) => task.id !== id))
-      void persist(() => deleteStoredTask(id))
+      stageEvents([event])
+      void persist(() => deleteTaskWithEvents(id, [event]))
       notify('Task deleted.', {
         label: 'Undo',
         run: () => {
@@ -176,15 +224,17 @@ export function useTasks() {
         },
       })
     },
-    [commit, notify, persist],
+    [commit, notify, persist, stageEvents],
   )
 
   const clearCompleted = useCallback(() => {
     const done = tasksRef.current.filter((task) => task.completed)
     if (done.length === 0) return
+    const events = done.map((task) => makeEvent('deleted', task))
     for (const task of done) removedIds.current.add(task.id)
     commit(tasksRef.current.filter((task) => !task.completed))
-    void persist(() => deleteTasks(done.map((task) => task.id)))
+    stageEvents(events)
+    void persist(() => deleteTasksWithEvents(done.map((task) => task.id), events))
     const noun = done.length === 1 ? 'task' : 'tasks'
     notify(`${done.length} completed ${noun} cleared.`, {
       label: 'Undo',
@@ -200,10 +250,11 @@ export function useTasks() {
         })
       },
     })
-  }, [commit, notify, persist])
+  }, [commit, notify, persist, stageEvents])
 
   return {
     tasks,
+    events,
     phase,
     notice,
     saving: pendingWrites > 0,

@@ -1,37 +1,51 @@
 import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from 'react'
 import { todayISO } from '../lib/date'
+import { isTaskEvent } from '../lib/events'
 import { isTask } from '../lib/tasks'
-import type { Task } from '../types'
+import type { Task, TaskEvent } from '../types'
 import { Icon } from './Icon'
 
 interface SettingsDialogProps {
   tasks: Task[]
+  events: TaskEvent[]
   saving: boolean
   lastSavedAt: number | null
-  onImport: (tasks: Task[]) => void
+  onImport: (tasks: Task[], events?: TaskEvent[]) => void
   onClose: () => void
+}
+
+interface Backup {
+  tasks: Task[]
+  events: TaskEvent[]
 }
 
 const IS_MAC =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl'
 
-function parseBackup(raw: string): Task[] | null {
+function parseBackup(raw: string): Backup | null {
   try {
     const parsed: unknown = JSON.parse(raw)
+    const container =
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as { tasks?: unknown; events?: unknown })
+        : null
     const candidates = Array.isArray(parsed)
       ? parsed
-      : parsed &&
-          typeof parsed === 'object' &&
-          Array.isArray((parsed as { tasks?: unknown }).tasks)
-        ? (parsed as { tasks: unknown[] }).tasks
+      : container && Array.isArray(container.tasks)
+        ? container.tasks
         : null
     if (!candidates) return null
 
-    const valid = candidates
+    const tasks = candidates
       .filter(isTask)
       .map((task) => ({ ...task, bio: task.bio ?? '', comments: task.comments ?? [] }))
-    return valid.length > 0 ? valid : null
+    if (tasks.length === 0) return null
+    const events =
+      container && Array.isArray(container.events)
+        ? container.events.filter(isTaskEvent)
+        : []
+    return { tasks, events }
   } catch {
     return null
   }
@@ -39,6 +53,7 @@ function parseBackup(raw: string): Task[] | null {
 
 export function SettingsDialog({
   tasks,
+  events,
   saving,
   lastSavedAt,
   onImport,
@@ -46,7 +61,7 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const [pending, setPending] = useState<Task[] | null>(null)
+  const [pending, setPending] = useState<Backup | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -65,9 +80,10 @@ export function SettingsDialog({
   function handleExport() {
     const payload = {
       app: 'tasklight',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       tasks,
+      events,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
@@ -133,8 +149,8 @@ export function SettingsDialog({
             Data
           </h3>
           <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            Tasks live in this browser. Export a JSON backup, or restore one on any
-            browser.
+            Tasks and their completion history live in this browser. Export a JSON
+            backup, or restore one on any browser.
           </p>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -171,17 +187,21 @@ export function SettingsDialog({
             <div className="mt-3 rounded-control border border-danger/30 bg-danger/5 p-3">
               <p className="text-xs text-ink">
                 Replace {tasks.length} current {tasks.length === 1 ? 'task' : 'tasks'} with{' '}
-                {pending.length} imported {pending.length === 1 ? 'task' : 'tasks'}?
+                {pending.tasks.length} imported{' '}
+                {pending.tasks.length === 1 ? 'task' : 'tasks'}?
               </p>
               <p className="mt-1 text-[11px] text-muted">
-                This overwrites everything currently stored in this browser. Undo is
-                available afterwards.
+                This overwrites everything currently stored in this browser.
+                {pending.events.length > 0
+                  ? ` It also restores ${pending.events.length} history ${pending.events.length === 1 ? 'event' : 'events'} for analytics.`
+                  : ' Analytics history will be rebuilt from the imported tasks.'}{' '}
+                Undo is available afterwards.
               </p>
               <div className="mt-2.5 flex gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    onImport(pending)
+                    onImport(pending.tasks, pending.events)
                     close()
                   }}
                   className="h-8 rounded-control bg-danger px-3 text-xs font-semibold text-canvas transition-opacity hover:opacity-90"
@@ -208,6 +228,7 @@ export function SettingsDialog({
             {[
               ['New task', 'N'],
               ['Search', '/'],
+              ['Analytics', 'A'],
               ['Command palette', `${MOD_LABEL} K`],
               ['Close sheet or dialog', 'Esc'],
             ].map(([label, key]) => (
